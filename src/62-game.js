@@ -96,10 +96,14 @@ function upgradeTower(t, byPlayer) {
   if (!t || t.lvl >= 2 || t.state !== 'active' || G.phase !== 'play') return false; const c = priceOf(t.def, t.lvl + 1); if (G.gold < c) return false;
   G.gold -= c; UI.goldShown = Math.min(UI.goldShown, G.gold); t.upgrade(); t.spent += c; t.lastPaid = c; UI.ping(t.x, t.y, t.z, byPlayer); return true;
 }
-const RIPPLE = { amp: .6, speed: 18, dur: .4, reach: 9, blast: .5, boss: 1.5 }, RIP = [];
+const RIPPLE = { amp: 2.4, speed: 18, dur: .4, reach: 9, blast: .5, boss: 1.5, build: .25 }, RIP = [];
 let _ripOn = false;
-function addRipple(x, z, k = 1) { RIP.push({ x, z, t: 0, k }); }
-function nearestTile(x, z) { let best = null, bd = 1e9; for (const p of G.B.pieces) if (p.kind === 'chunk') { const d = dist2(p.cx, p.cz, x, z); if (d < bd) { bd = d; best = p; } } return best; }
+function addRipple(x, z, k = 1, h = 1) { RIP.push({ x, z, t: 0, k, h }); }
+function tileAt(x, z) {
+  const B = G.B; if (!B.tileGrid) { B.tileGrid = new Array(NCH * NCH).fill(null); for (const p of B.pieces) if (p.kind === 'chunk') B.tileGrid[clamp(Math.floor((p.cz + BH) / CHUNK), 0, NCH - 1) * NCH + clamp(Math.floor((p.cx + BH) / CHUNK), 0, NCH - 1)] = p; }
+  return B.tileGrid[clamp(Math.floor((z + BH) / CHUNK), 0, NCH - 1) * NCH + clamp(Math.floor((x + BH) / CHUNK), 0, NCH - 1)];
+}
+function liftAt(x, z) { if (!_ripOn) return 0; const p = tileAt(x, z); return p && p.lift || 0; }
 function updateRipples(dt) {
   if (!RIP.length && !_ripOn) return;
   const B = G.B, { amp, speed, dur, reach } = RIPPLE;
@@ -107,15 +111,15 @@ function updateRipples(dt) {
   for (const p of B.pieces) {
     if (p.kind !== 'chunk') continue;
     let h = 0;
-    for (const r of RIP) { const d = Math.hypot(p.cx - r.x, p.cz - r.z), u = r.t - d / speed, R = reach * r.k; if (d < R && u > 0 && u < dur) h += amp * r.k * (1 - d / R) * Math.sin(PI * u / dur); }
+    for (const r of RIP) { const d = Math.hypot(p.cx - r.x, p.cz - r.z), u = r.t - d / speed, R = reach * r.k; if (d < R && u > 0 && u < dur) h += amp * r.k * r.h * (1 - d / R) * Math.sin(PI * u / dur); }
     p.lift = h; p.mesh.position.y = p.cy + h;
   }
   for (const t of G.towers) {
-    if (!t.tile) t.tile = nearestTile(t.x, t.z);
+    if (!t.tile) t.tile = tileAt(t.x, t.z);
     const dy = t.tile.lift - (t.lift || 0); t.lift = t.tile.lift; t.y += dy; t.group.position.y = t.y; t.em.y += dy;
     if (t.flame) t.flame.y += dy; if (t.flame2) t.flame2.y += dy;
   }
-  for (const p of B.pads) { if (!p.tile) p.tile = nearestTile(p.x, p.z); p.lift = p.tile.lift; }
+  for (const p of B.pads) { if (!p.tile) p.tile = tileAt(p.x, p.z); p.lift = p.tile.lift; }
   _ripOn = RIP.length > 0;
 }
 function clearRipples() { RIP.length = 0; updateRipples(0); }

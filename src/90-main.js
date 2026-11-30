@@ -89,8 +89,8 @@ function step(rdt) {
     updateUnits(dt);
     for (let i = G.mons.length - 1; i >= 0; i--) if (G.mons[i].dead) swapRemove(G.mons, i);
     updateProjectiles(dt);
-    for (const m of G.mons) drawMonster(m, G.t);
-    for (const f of G.men) if (!f.dead) drawFootman(f);
+    for (const m of G.mons) { const l = m.fly ? 0 : liftAt(m.x, m.z); m.y += l; drawMonster(m, G.t); m.y -= l; }
+    for (const f of G.men) if (!f.dead) { const l = liftAt(f.x, f.z); f.y += l; drawFootman(f); f.y -= l; }
     if (G.phase === 'play') {
       const k0 = (G.gold >= 70 ? 1 : .5) * (UI.manual ? 1.25 : 1);
       for (let i = 0; i < B.pads.length; i++) {
@@ -122,6 +122,7 @@ function stepPaused(rdt) {
   G.envT += rdt; SH.uTime.value = G.envT;
   rewindFX();
   updateRipples(rdt);
+  for (const t of G.towers) if (t.state !== 'active' && t.bt === 0) t.raiseScaffold(rdt);
   envSpray(rdt, G.phase === 'play' || G.phase === 'defeat' || G.phase === 'clear');
   updateFX(rdt, G.envT, true);
   updateCamera(rdt);

@@ -287,10 +287,10 @@ class Tower {
       this.group.add(mesh); this.pieces.push({ mesh, y: p.y, t0: .32 + i * gap, landed: false, soup: p.soup });
     });
     this.tEnd = .32 + n * gap + .3;
-    this.scaf = new THREE.Mesh(scaffoldGeo(1.25, Math.min(4.4, bp.mounts.top + .3)), MAT.world); this.scaf.castShadow = true; this.scaf.scale.set(1, .01, 1); this.group.add(this.scaf);
+    this.scaf = new THREE.Mesh(scaffoldGeo(1.25, Math.min(4.4, bp.mounts.top + .3)), MAT.world); this.scaf.castShadow = true; this.scaf.scale.set(1, .01, 1); this.group.add(this.scaf); this.st = 0;
     fxDust(this.x, this.y + .1, this.z, 7, 1.0, { speed: 1.6 });
     sfx('hammer', this.x, this.z, .8, .3);
-    addRipple(this.x, this.z);
+    addRipple(this.x, this.z, 1, RIPPLE.build);
   }
   clearModel(keepLights) {
     for (const p of this.pieces) { this.group.remove(p.mesh); p.mesh.geometry.dispose(); } this.pieces.length = 0;
@@ -379,11 +379,12 @@ class Tower {
     for (const m of this.men) m.leave = true;
     this.clearModel(false); R.scene.remove(this.group);
   }
+  raiseScaffold(dt) { this.st += dt; if (this.scaf) this.scaf.scale.y = easeOutBack(this.st / .3); }
   update(dt) {
     const d = this.def, lvl = this.lvl; this.recent = Math.max(0, this.recent - dt * .25);
     if (this.state !== 'active') {
       this.bt += dt; const bt = this.bt;
-      if (this.scaf) this.scaf.scale.y = bt < this.tEnd - .25 ? easeOutBack(bt / .3) : Math.max(.01, 1 - (bt - (this.tEnd - .25)) / .25);
+      if (bt < this.tEnd - .25) this.raiseScaffold(dt); else if (this.scaf) this.scaf.scale.y = Math.max(.01, 1 - (bt - (this.tEnd - .25)) / .25);
       for (const p of this.pieces) {
         const u = (bt - p.t0) / .24;
         if (u < 0) continue; p.mesh.visible = true;

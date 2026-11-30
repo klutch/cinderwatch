@@ -3283,10 +3283,10 @@ class Tower {
       this.group.add(mesh); this.pieces.push({ mesh, y: p.y, t0: .32 + i * gap, landed: false, soup: p.soup });
     });
     this.tEnd = .32 + n * gap + .3;
-    this.scaf = new THREE.Mesh(scaffoldGeo(1.25, Math.min(4.4, bp.mounts.top + .3)), MAT.world); this.scaf.castShadow = true; this.scaf.scale.set(1, .01, 1); this.group.add(this.scaf);
+    this.scaf = new THREE.Mesh(scaffoldGeo(1.25, Math.min(4.4, bp.mounts.top + .3)), MAT.world); this.scaf.castShadow = true; this.scaf.scale.set(1, .01, 1); this.group.add(this.scaf); this.st = 0;
     fxDust(this.x, this.y + .1, this.z, 7, 1.0, { speed: 1.6 });
     sfx('hammer', this.x, this.z, .8, .3);
-    addRipple(this.x, this.z);
+    addRipple(this.x, this.z, 1, RIPPLE.build);
   }
   clearModel(keepLights) {
     for (const p of this.pieces) { this.group.remove(p.mesh); p.mesh.geometry.dispose(); } this.pieces.length = 0;
@@ -3375,11 +3375,12 @@ class Tower {
     for (const m of this.men) m.leave = true;
     this.clearModel(false); R.scene.remove(this.group);
   }
+  raiseScaffold(dt) { this.st += dt; if (this.scaf) this.scaf.scale.y = easeOutBack(this.st / .3); }
   update(dt) {
     const d = this.def, lvl = this.lvl; this.recent = Math.max(0, this.recent - dt * .25);
     if (this.state !== 'active') {
       this.bt += dt; const bt = this.bt;
-      if (this.scaf) this.scaf.scale.y = bt < this.tEnd - .25 ? easeOutBack(bt / .3) : Math.max(.01, 1 - (bt - (this.tEnd - .25)) / .25);
+      if (bt < this.tEnd - .25) this.raiseScaffold(dt); else if (this.scaf) this.scaf.scale.y = Math.max(.01, 1 - (bt - (this.tEnd - .25)) / .25);
       for (const p of this.pieces) {
         const u = (bt - p.t0) / .24;
         if (u < 0) continue; p.mesh.visible = true;
@@ -4122,10 +4123,14 @@ function upgradeTower(t, byPlayer) {
   if (!t || t.lvl >= 2 || t.state !== 'active' || G.phase !== 'play') return false; const c = priceOf(t.def, t.lvl + 1); if (G.gold < c) return false;
   G.gold -= c; UI.goldShown = Math.min(UI.goldShown, G.gold); t.upgrade(); t.spent += c; t.lastPaid = c; UI.ping(t.x, t.y, t.z, byPlayer); return true;
 }
-const RIPPLE = { amp: .6, speed: 18, dur: .4, reach: 9, blast: .5, boss: 1.5 }, RIP = [];
+const RIPPLE = { amp: 2.4, speed: 18, dur: .4, reach: 9, blast: .5, boss: 1.5, build: .25 }, RIP = [];
 let _ripOn = false;
-function addRipple(x, z, k = 1) { RIP.push({ x, z, t: 0, k }); }
-function nearestTile(x, z) { let best = null, bd = 1e9; for (const p of G.B.pieces) if (p.kind === 'chunk') { const d = dist2(p.cx, p.cz, x, z); if (d < bd) { bd = d; best = p; } } return best; }
+function addRipple(x, z, k = 1, h = 1) { RIP.push({ x, z, t: 0, k, h }); }
+function tileAt(x, z) {
+  const B = G.B; if (!B.tileGrid) { B.tileGrid = new Array(NCH * NCH).fill(null); for (const p of B.pieces) if (p.kind === 'chunk') B.tileGrid[clamp(Math.floor((p.cz + BH) / CHUNK), 0, NCH - 1) * NCH + clamp(Math.floor((p.cx + BH) / CHUNK), 0, NCH - 1)] = p; }
+  return B.tileGrid[clamp(Math.floor((z + BH) / CHUNK), 0, NCH - 1) * NCH + clamp(Math.floor((x + BH) / CHUNK), 0, NCH - 1)];
+}
+function liftAt(x, z) { if (!_ripOn) return 0; const p = tileAt(x, z); return p && p.lift || 0; }
 function updateRipples(dt) {
   if (!RIP.length && !_ripOn) return;
   const B = G.B, { amp, speed, dur, reach } = RIPPLE;
@@ -4133,15 +4138,15 @@ function updateRipples(dt) {
   for (const p of B.pieces) {
     if (p.kind !== 'chunk') continue;
     let h = 0;
-    for (const r of RIP) { const d = Math.hypot(p.cx - r.x, p.cz - r.z), u = r.t - d / speed, R = reach * r.k; if (d < R && u > 0 && u < dur) h += amp * r.k * (1 - d / R) * Math.sin(PI * u / dur); }
+    for (const r of RIP) { const d = Math.hypot(p.cx - r.x, p.cz - r.z), u = r.t - d / speed, R = reach * r.k; if (d < R && u > 0 && u < dur) h += amp * r.k * r.h * (1 - d / R) * Math.sin(PI * u / dur); }
     p.lift = h; p.mesh.position.y = p.cy + h;
   }
   for (const t of G.towers) {
-    if (!t.tile) t.tile = nearestTile(t.x, t.z);
+    if (!t.tile) t.tile = tileAt(t.x, t.z);
     const dy = t.tile.lift - (t.lift || 0); t.lift = t.tile.lift; t.y += dy; t.group.position.y = t.y; t.em.y += dy;
     if (t.flame) t.flame.y += dy; if (t.flame2) t.flame2.y += dy;
   }
-  for (const p of B.pads) { if (!p.tile) p.tile = nearestTile(p.x, p.z); p.lift = p.tile.lift; }
+  for (const p of B.pads) { if (!p.tile) p.tile = tileAt(p.x, p.z); p.lift = p.tile.lift; }
   _ripOn = RIP.length > 0;
 }
 function clearRipples() { RIP.length = 0; updateRipples(0); }
@@ -6468,8 +6473,8 @@ function step(rdt) {
     updateUnits(dt);
     for (let i = G.mons.length - 1; i >= 0; i--) if (G.mons[i].dead) swapRemove(G.mons, i);
     updateProjectiles(dt);
-    for (const m of G.mons) drawMonster(m, G.t);
-    for (const f of G.men) if (!f.dead) drawFootman(f);
+    for (const m of G.mons) { const l = m.fly ? 0 : liftAt(m.x, m.z); m.y += l; drawMonster(m, G.t); m.y -= l; }
+    for (const f of G.men) if (!f.dead) { const l = liftAt(f.x, f.z); f.y += l; drawFootman(f); f.y -= l; }
     if (G.phase === 'play') {
       const k0 = (G.gold >= 70 ? 1 : .5) * (UI.manual ? 1.25 : 1);
       for (let i = 0; i < B.pads.length; i++) {
@@ -6501,6 +6506,7 @@ function stepPaused(rdt) {
   G.envT += rdt; SH.uTime.value = G.envT;
   rewindFX();
   updateRipples(rdt);
+  for (const t of G.towers) if (t.state !== 'active' && t.bt === 0) t.raiseScaffold(rdt);
   envSpray(rdt, G.phase === 'play' || G.phase === 'defeat' || G.phase === 'clear');
   updateFX(rdt, G.envT, true);
   updateCamera(rdt);
