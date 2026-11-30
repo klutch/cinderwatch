@@ -8,13 +8,11 @@
 
 - The game opens paused, with you in command, and pauses again at the start of each level. The AI commander only plays if you hand it the battle.
 - Pausing only stops the fight. Weather, water, flames, sound and level transitions keep going.
-- Each level starts with an empty road, so wave 1 is the first thing out of the cave.
+- Monsters now only come in waves. The original placed a group of skeletons partway down the road at the start of each level; that's gone, so wave 1 is the first thing out of the cave.
 
 ### Towers
 
-| Archer tower | Bombard | Storm spire | Guard post | Flame thrower | Ice tower | Ballista |
-| :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| ![Archer tower](media/towers/archer.png) | ![Bombard](media/towers/bombard.png) | ![Storm spire](media/towers/spire.png) | ![Guard post](media/towers/guard.png) | ![Flame thrower](media/towers/flame.png) | ![Ice tower](media/towers/ice.png) | ![Ballista](media/towers/ballista.png) |
+![The seven towers in action](media/towers.jpg)
 
 - Three new towers:
   - **Flame thrower:** sets monsters on fire.
