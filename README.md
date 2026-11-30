@@ -6,6 +6,10 @@
 
 **Contents:** [Starting and pausing](#starting-and-pausing) · [Towers](#towers) · [The merchant](#the-merchant) · [Smaller changes](#smaller-changes) · [Balance](#balance) · [Controls](#controls) · [Running and building](#running-and-building) · [License](#license)
 
+<p align="center">
+  <img src="media/intro.webp?v=1" alt="A level building itself tile by tile" width="712">
+</p>
+
 ## Starting and pausing
 
 - The game opens paused, with you in command, and pauses again at the start of each level. The AI commander only plays if you hand it the battle.
@@ -35,7 +39,7 @@ Slow shells that burst and hurt everything nearby. Ground only, and it can't hit
 
 Chain lightning that jumps between monsters and slows them. Hits flyers. Needs a blueprint.
 
-![Storm spire](media/towers/spire.webp?v=5)
+![Storm spire](media/towers/spire.webp?v=7)
 
 ### Guard post
 
@@ -109,10 +113,10 @@ Open `index.html`. To rebuild it after changing `src/`:
 python3 tools/build.py
 ```
 
-To remake the tower clips in `media/towers/` and the merchant clip in `media/merchant.webp`:
+To remake the clips (`media/intro.webp`, the towers in `media/towers/`, and `media/merchant.webp`):
 
 ```bash
-node tools/tower-clips.js              # all towers
+node tools/tower-clips.js              # all clips
 node tools/tower-clips.js archer,ice   # only some
 node tools/tower-clips.js merchant     # only the merchant
 ```

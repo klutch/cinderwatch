@@ -1,10 +1,11 @@
-// Records each tower in action to media/towers/<kind>.webp, and the merchant's cards to media/merchant.webp.
+// Records the opening rise to media/intro.webp, each tower in action to media/towers/<kind>.webp, and the merchant's cards to media/merchant.webp.
 // node tools/tower-clips.js [names,comma,separated] [seed]
 const { spawn, spawnSync } = require('child_process'); const fs = require('fs'); const os = require('os'); const path = require('path'); const { pathToFileURL } = require('url');
 const ROOT = path.dirname(__dirname), MEDIA = path.join(ROOT, 'media'), OUT = path.join(MEDIA, 'towers');
 const KINDS = ['archer', 'bombard', 'spire', 'guard', 'flame', 'ice', 'ballista'];
-const only = process.argv[2] ? process.argv[2].split(',') : KINDS.concat('merchant'), seed = process.argv[3] || '5';
-const SIZE = 500, ZOOM = 2.3, FRAMES = 40, FPS = 20, SHOP_FRAMES = 64, SHOP_HOLD = 2000;
+const only = process.argv[2] ? process.argv[2].split(',') : ['intro'].concat(KINDS, 'merchant'), seed = process.argv[3] || '5';
+const SIZE = 500, ZOOM = 2.3, FRAMES = 40, FPS = 20, SHOP_FRAMES = 64, SHOP_HOLD = 2000, STAGE_FRAMES = 80, STAGE_PRE = 1.4, INTRO_AFTER = 1.6;
+const STAGE = { spire: [['skel', 4.9, 25], ['rat', 5.6, 20], ['ghoul', 6.3, 45], ['skel', 7.1, 45]] };
 const win = process.platform === 'win32';
 const CHROME = process.env.CHROME || (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
 const PYTHON = process.env.PYTHON || (win ? 'python' : 'python3');
@@ -31,6 +32,21 @@ fr[0].save(out, save_all=True, append_images=fr[1:], duration=[ms] * (len(fr) - 
   await send('Runtime.enable'); await send('Page.enable');
   await send('Page.navigate', { url: pathToFileURL(path.join(ROOT, 'index.html')).href + '#seed=' + seed + '&manual=1' });
   for (let i = 0; i < 100 && !(await ev('!!window.__cw').catch(() => false)); i++) await sleep(200);
+  fs.mkdirSync(OUT, { recursive: true });
+  const view = async () => ev(`(() => { const d = __cw.R.dpr || 1; return { w: __cw.R.dw / d, h: __cw.R.dh / d }; })()`);
+  if (only.includes('intro')) {
+    await ev(`(() => { const c = __cw, G = c.G; for (const f of G.B.flames) { f.on = 0; f.embers = f.glow = f.smoke = 0; } G.boardSeed--; G.boardIndex--; G.paused = false; c.setPhase('rise'); c.LT.beaconOn = c.LT.envK = 0; window.__after = 0; })()`);
+    const step = `(() => { const c = __cw, G = c.G; c.UI.logs.length = 0; if (G.phase === 'play') { G.paused = true; __after += ${1 / FPS}; } c.tick(${.5 / FPS}, false); c.tick(${.5 / FPS}, true); return G.phase === 'play' && __after >= ${INTRO_AFTER}; })()`;
+    const v = await view(), dir = path.join(tmp, 'intro'); fs.mkdirSync(dir);
+    for (let f = 0; f < 400; f++) {
+      const done = await ev(step);
+      const r = await send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: v.w, height: v.h, scale: 1 } });
+      fs.writeFileSync(path.join(dir, String(f).padStart(3, '0') + '.png'), Buffer.from(r.result.data, 'base64'));
+      if (done) break;
+    }
+    const out = path.join(MEDIA, 'intro.webp'), py = spawnSync(PYTHON, ['-c', WEBP, dir, out, String(1000 / FPS), '1500', '.5'], { stdio: 'inherit' });
+    if (py.status === 0) console.log('intro', Math.round(fs.statSync(out).size / 1024) + ' KB');
+  }
   await ev(`(() => { const c = __cw, G = c.G, U = c.UI, PX = c.PX;
     c.clipBars = () => {
       const x2 = U.ctx, s = U.s, pix = Math.max(1, Math.round(c.R.dh / c.R.ih)); x2.clearRect(0, 0, c.R.dw, c.R.dh);
@@ -41,7 +57,6 @@ fr[0].save(out, save_all=True, append_images=fr[1:], duration=[ms] * (len(fr) - 
         if (b.boss) PX.text(x2, b.name, p.x, y - PX.LINE * s - 2 * pix, s, '#efe4cd', { align: 'c', outline: '#0b0d14' });
       }
     }; for (const k of ${JSON.stringify(KINDS)}) G.unlocked.add(k); G.lives = 999; for (let k = 0; k < 400; k++) __cw.tick(1 / 60, false); })()`);
-  fs.mkdirSync(OUT, { recursive: true });
   const record = async (name, frames, step, clip, out, hold, k) => {
     const dir = path.join(tmp, name); fs.mkdirSync(dir);
     for (let f = 0; f < frames; f++) {
@@ -59,15 +74,19 @@ fr[0].save(out, save_all=True, append_images=fr[1:], duration=[ms] * (len(fr) - 
       const pi = B.pads.map((p, i) => [Math.abs(p.s - B.L * .45), i]).sort((a, b) => a[0] - b[0])[0][1], pad = B.pads[pi];
       G.lives = 999; c.build(pi, '${kind}', 2); const t = G.towers[G.towers.length - 1];
       c.lock = [t.x, t.z, ${ZOOM}];
-      const boss = '${kind}' === 'ballista', types = '${kind}' === 'spire' ? ['bat', 'skel', 'gargoyle'] : ['skel', 'ghoul', 'skel'];
-      if (boss) { G.queue.length = 0; G.spawning = false; G.nextIn = 1e9; for (const m of G.mons.slice()) if (!m.dead) c.hitMonster(m, 1e6, 'arrow', 0, 0, null); }
+      const boss = '${kind}' === 'ballista', stage = ${JSON.stringify(STAGE[kind] || null)}, types = '${kind}' === 'spire' ? ['bat', 'skel', 'gargoyle'] : ['skel', 'ghoul', 'skel'];
+      if (boss || stage) { G.queue.length = 0; G.spawning = false; G.nextIn = 1e9; for (const m of G.mons.slice()) if (!m.dead) c.hitMonster(m, 1e6, 'arrow', 0, 0, null); }
       const big = boss ? c.spawnMonster('giant', { s: pad.s - 9 }) : null; if (big) big.hp = big.maxHp * .7;
-      c.clipSpawn = () => { G.lives = 999; c.FX.shake = 0; if (!boss && Math.random() < .25) c.spawnMonster(types[Math.random() * 3 | 0], { s: pad.s - 5 + Math.random() * 2, hpMul: 6 }); };
-      for (let k = 0; k < (boss ? 360 : 150) || (k < 600 && !(t.cool > 0 && t.cool < .4)); k++) { if (k % 12 === 0) c.clipSpawn(); c.tick(1 / 60, false); }
-      const fx = big ? (t.x + big.x) / 2 : t.x, fz = big ? (t.z + big.z) / 2 : t.z; c.lock = [fx, fz, big ? ${ZOOM} * .7 : ${ZOOM}]; c.tick(1 / 60, false);
+      c.clipSpawn = () => { G.lives = 999; c.FX.shake = 0; if (!boss && !stage && Math.random() < .25) c.spawnMonster(types[Math.random() * 3 | 0], { s: pad.s - 5 + Math.random() * 2, hpMul: 6 }); };
+      for (let k = 0; k < (boss || stage ? 360 : 150) || (!stage && k < 600 && !(t.cool > 0 && t.cool < .4)); k++) { if (k % 12 === 0) c.clipSpawn(); c.tick(1 / 60, false); }
+      const ri = Math.round(pad.s / (B.L / (B.n - 1)));
+      if (stage) for (const [type, back, hp] of stage) { const m = c.spawnMonster(type, { s: pad.s - back, lat: Math.random() - .5 }); m.hp = m.maxHp = hp; }
+      if (stage) for (let k = 0; k < ${STAGE_PRE} * 60; k++) c.tick(1 / 60, false);
+      const fx = big ? (t.x + big.x) / 2 : stage ? (t.x + B.px[ri]) / 2 : t.x, fz = big ? (t.z + big.z) / 2 : stage ? (t.z + B.pz[ri]) / 2 : t.z;
+      c.lock = [fx, fz, big || stage ? ${ZOOM} * .7 : ${ZOOM}]; c.tick(1 / 60, false);
       const q = c.UI.proj(fx, t.y + 1.2, fz), d = c.R.dpr || 1; return { x: q.x / d, y: q.y / d }; })()`);
     const step = `(() => { const c = __cw; c.clipSpawn(); c.tick(${.5 / FPS}, false); c.tick(${.5 / FPS}, true); c.clipBars(); })()`;
-    if (!await record(kind, FRAMES, step, { x: p.x - SIZE / 2, y: p.y - SIZE / 2, width: SIZE, height: SIZE }, path.join(OUT, kind + '.webp'), 0, 1)) break;
+    if (!await record(kind, STAGE[kind] ? STAGE_FRAMES : FRAMES, step, { x: p.x - SIZE / 2, y: p.y - SIZE / 2, width: SIZE, height: SIZE }, path.join(OUT, kind + '.webp'), 0, 1)) break;
   }
   if (only.includes('merchant')) {
     const v = await ev(`(() => { const c = __cw, G = c.G; c.lock = null; c.UI.setManual(true); G.unlocked.clear(); for (const k of ['archer', 'bombard', 'guard']) G.unlocked.add(k); G.lives = G.maxLives; G.slain = 60; c.setPhase('clear');
