@@ -12,6 +12,10 @@
 
 ### Towers
 
+| Archer tower | Bombard | Storm spire | Guard post | Flame thrower | Ice tower | Ballista |
+| :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| ![Archer tower](media/towers/archer.png) | ![Bombard](media/towers/bombard.png) | ![Storm spire](media/towers/spire.png) | ![Guard post](media/towers/guard.png) | ![Flame thrower](media/towers/flame.png) | ![Ice tower](media/towers/ice.png) | ![Ballista](media/towers/ballista.png) |
+
 - Three new towers:
   - **Flame thrower:** sets monsters on fire.
   - **Ice tower:** freezes and slows them.
@@ -23,6 +27,8 @@
 ### The merchant
 
 - After each boss, a merchant's camp rises between levels. It sells three cards: an upgrade for the rest of the run, a bottle for the next level, and a scroll to use once in battle. It also sells the tower blueprints.
+
+![The merchant's camp](media/merchant.jpg)
 
 ### Small things
 
