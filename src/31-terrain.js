@@ -208,8 +208,9 @@ function buildBoard(seed, index) {
       o1 = (j0 + k) * NV + i0 + CPC; o2 = o1 + NV;
       wallColumn(S, VX[o1], VZ[o1], VY[o1], VX[o2], VZ[o2], VY[o2], 1, 0, ch.i === NCH - 1, VZ[o1] + 150, VZ[o2] + 150);
     }
-    const inx = (ch.i === 0 ? 2.1 : 0) - (ch.i === NCH - 1 ? 2.1 : 0), inz = (ch.j === 0 ? 2.1 : 0) - (ch.j === NCH - 1 ? 2.1 : 0), edge = inx || inz;
-    S.rock(edge ? 2.3 : 3.3, ch.cx + inx, edge ? -6.4 : -4.8, ch.cz + inz, mulC(COL.stoneD, .7), { sq: edge ? .9 : .62, d: 1, jit: .1 });
+    const rs = CHUNK / 6, ins = 2.1 * rs;
+    const inx = (ch.i === 0 ? ins : 0) - (ch.i === NCH - 1 ? ins : 0), inz = (ch.j === 0 ? ins : 0) - (ch.j === NCH - 1 ? ins : 0), edge = inx || inz;
+    S.rock((edge ? 2.3 : 3.3) * rs, ch.cx + inx, edge ? -6.4 : -4.8, ch.cz + inz, mulC(COL.stoneD, .7), { sq: edge ? .9 : .62, d: 1, jit: .1 });
   }
 
   const OFF = [-1.62, -1.25, -.85, -.45, 0, .45, .85, 1.25, 1.62];

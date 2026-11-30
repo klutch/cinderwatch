@@ -155,7 +155,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (now - _last < 10.5) return;
   const raw = (now - _last) / 1000, rdt = Math.min(.05, Math.max(.001, raw)); _last = now; R.frameDt = rdt;
-  if (G.paused && G.t > 0) stepPaused(rdt);
+  if (G.paused && G.t > 0 && (G.phase === 'play' || G.phase === 'defeat' || G.phase === 'clear')) stepPaused(rdt);
   else { step(rdt); for (let i = 1; i < G.speed && !G.paused; i++) step(rdt); }
   audioStep(rdt);
   R.fade = Math.min(1, R.fade + rdt * 1.6);
@@ -189,9 +189,8 @@ function boot() {
   G.boardSeed = HASH.seed ? +HASH.seed : 1 + Math.floor(Math.random() * 9000);
   G.boardIndex = +(HASH.board || 0); G.level = +(HASH.level || 0);
   { const bi = HASH.biome === undefined ? -1 : BIOMES.findIndex(b => b.key === HASH.biome || b.name.toLowerCase() === String(HASH.biome).toLowerCase()); BIOME.start = (bi >= 0 ? bi : HASH.biome !== undefined && isFinite(+HASH.biome) ? +HASH.biome : HASH.seed ? 0 : Math.floor(Math.random() * BIOMES.length)) - G.boardIndex; }
-  const B = G.B = buildBoard(G.boardSeed++, G.boardIndex++);
-  R.scene.add(B.group); activateBoard(B, true);
-  beginBattle(true);
+  if (HASH.manual || HASH.ff || HASH.phase) { const B = G.B = buildBoard(G.boardSeed++, G.boardIndex++); R.scene.add(B.group); activateBoard(B, true); beginBattle(true); }
+  else setPhase('rise');
   window.addEventListener('resize', resizeRenderer);
   window.addEventListener('orientationchange', () => setTimeout(resizeRenderer, 120));
   if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeRenderer);

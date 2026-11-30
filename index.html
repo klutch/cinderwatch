@@ -839,7 +839,7 @@ function updateBiomeLook(dt) {
 }
 
 
-const BH = 18, CHUNK = 6, NCH = 6, CELL = 0.5, ROAD_HALF = 1.25, PATH_STEP = 0.3;
+const BH = 18, CHUNK = 4, NCH = 9, CELL = 0.5, ROAD_HALF = 1.25, PATH_STEP = 0.3;
 
 function segDist(px, pz, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
@@ -1245,8 +1245,9 @@ function buildBoard(seed, index) {
       o1 = (j0 + k) * NV + i0 + CPC; o2 = o1 + NV;
       wallColumn(S, VX[o1], VZ[o1], VY[o1], VX[o2], VZ[o2], VY[o2], 1, 0, ch.i === NCH - 1, VZ[o1] + 150, VZ[o2] + 150);
     }
-    const inx = (ch.i === 0 ? 2.1 : 0) - (ch.i === NCH - 1 ? 2.1 : 0), inz = (ch.j === 0 ? 2.1 : 0) - (ch.j === NCH - 1 ? 2.1 : 0), edge = inx || inz;
-    S.rock(edge ? 2.3 : 3.3, ch.cx + inx, edge ? -6.4 : -4.8, ch.cz + inz, mulC(COL.stoneD, .7), { sq: edge ? .9 : .62, d: 1, jit: .1 });
+    const rs = CHUNK / 6, ins = 2.1 * rs;
+    const inx = (ch.i === 0 ? ins : 0) - (ch.i === NCH - 1 ? ins : 0), inz = (ch.j === 0 ? ins : 0) - (ch.j === NCH - 1 ? ins : 0), edge = inx || inz;
+    S.rock((edge ? 2.3 : 3.3) * rs, ch.cx + inx, edge ? -6.4 : -4.8, ch.cz + inz, mulC(COL.stoneD, .7), { sq: edge ? .9 : .62, d: 1, jit: .1 });
   }
 
   const OFF = [-1.62, -1.25, -.85, -.45, 0, .45, .85, 1.25, 1.62];
@@ -6509,7 +6510,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (now - _last < 10.5) return;
   const raw = (now - _last) / 1000, rdt = Math.min(.05, Math.max(.001, raw)); _last = now; R.frameDt = rdt;
-  if (G.paused && G.t > 0) stepPaused(rdt);
+  if (G.paused && G.t > 0 && (G.phase === 'play' || G.phase === 'defeat' || G.phase === 'clear')) stepPaused(rdt);
   else { step(rdt); for (let i = 1; i < G.speed && !G.paused; i++) step(rdt); }
   audioStep(rdt);
   R.fade = Math.min(1, R.fade + rdt * 1.6);
@@ -6543,9 +6544,8 @@ function boot() {
   G.boardSeed = HASH.seed ? +HASH.seed : 1 + Math.floor(Math.random() * 9000);
   G.boardIndex = +(HASH.board || 0); G.level = +(HASH.level || 0);
   { const bi = HASH.biome === undefined ? -1 : BIOMES.findIndex(b => b.key === HASH.biome || b.name.toLowerCase() === String(HASH.biome).toLowerCase()); BIOME.start = (bi >= 0 ? bi : HASH.biome !== undefined && isFinite(+HASH.biome) ? +HASH.biome : HASH.seed ? 0 : Math.floor(Math.random() * BIOMES.length)) - G.boardIndex; }
-  const B = G.B = buildBoard(G.boardSeed++, G.boardIndex++);
-  R.scene.add(B.group); activateBoard(B, true);
-  beginBattle(true);
+  if (HASH.manual || HASH.ff || HASH.phase) { const B = G.B = buildBoard(G.boardSeed++, G.boardIndex++); R.scene.add(B.group); activateBoard(B, true); beginBattle(true); }
+  else setPhase('rise');
   window.addEventListener('resize', resizeRenderer);
   window.addEventListener('orientationchange', () => setTimeout(resizeRenderer, 120));
   if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeRenderer);
