@@ -39,14 +39,13 @@ The game opens paused, with you in command, and pauses again at the start of eac
 | Click or tap an empty pad | Open the build menu |
 | Click or tap a tower | Upgrade or sell |
 | Click a monster | Show its card: health, speed, damage, bounty and special powers; click it or press `Esc` to close |
-| `1` to `7` | Pick a tower kind |
 | `U` | Upgrade the hovered or selected tower |
 | `X` | Sell the selected tower (press twice, or click Sell twice, to confirm) |
 | `N` | Call the next wave early |
 | `C`, or click the commander plate | Hand command back to the AI, or take it |
 | `M` | Mute (remembered for next time) |
 | `Space` or `P` | Pause; you can still look around and build |
-| `Tab` | Game speed: 1x, 2x, 3x |
+| `Tab`, or `1` `2` `3` | Game speed: 1x, 2x, 3x |
 | Mouse wheel or trackpad pinch | Zoom toward the pointer |
 | `+` and `-`, or the buttons in the corner | Zoom in and out |
 | Drag the ground, arrow keys or `W` `A` `S` `D` | Move the view |
