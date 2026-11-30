@@ -4,7 +4,7 @@ const UI = (() => {
     ctx: null, s: 3, insetTop: 0, goldShown: 0, hurt: 0, coins: [], msg: null, hover: null, menu: null, armed: null, idle: 99, mx: -1, my: -1, inside: false,
     btns: [], hotBtn: null, press: null, gp: { sel: -1, t: 0, prev: [] , active: false }, goldBump: 0, deny: 0, hintT: 0, titleT: 0, rangeMesh: null, padMesh: null, soundRect: null, cmdRect: null, manual: true, moved: 99, focus: 0, slainBump: 0, lastSlain: 0,
     touch: false, ptrs: new Map(), gest: null, lastTap: { t: -9, x: 0, y: 0 }, waveRect: null, followRect: null, menuRect: null, wake: null, panning: false,
-    hud: [], tips: [], tip: null, keys: new Set(), sndArmed: false, vvT: 0, vvN: 0,
+    hud: [], tips: [], tip: null, mon: null, monHover: null, monMesh: null, monCard: {}, monRect: null, keys: new Set(), sndArmed: false, vvT: 0, vvN: 0,
   };
   const COLR = { bg: 'rgba(9,11,17,0.86)', bg2: 'rgba(24,27,38,0.94)', bd: '#5d4c35', bdHi: '#e8b04a', tx: '#efe4cd', dim: '#a79e8a', amber: '#e8b04a', ember: '#ff8a3c', cold: '#8fc7ff', red: '#e5553c', dark: '#0b0d14', ok: '#9fd08a' };
   const _pv = new THREE.Vector3(), _o = new THREE.Vector3(), _d = new THREE.Vector3();
@@ -37,7 +37,7 @@ const UI = (() => {
       const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, side: THREE.DoubleSide }));
       m.frustumCulled = false; m.visible = false; m.renderOrder = 6; m.seg = seg; R.scene.add(m); return m;
     };
-    U.rangeMesh = mk(96, new THREE.Color(1.5, 1.15, .6)); U.padMesh = mk(40, new THREE.Color(2.2, 1.7, .9));
+    U.rangeMesh = mk(96, new THREE.Color(1.5, 1.15, .6)); U.padMesh = mk(40, new THREE.Color(2.2, 1.7, .9)); U.monMesh = mk(48, new THREE.Color(2.4, .55, .35));
     U.touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
     const D = () => R.dpr || 1, pos = e => [e.clientX * D(), e.clientY * D()];
     window.addEventListener('pointerdown', e => {
@@ -91,7 +91,7 @@ const UI = (() => {
       if (k >= '1' && k <= '4') { pickKind(TOWER_KINDS[+k - 1]); e.preventDefault(); }
       else if (k === ' ') { togglePause(); e.preventDefault(); }
       else if (k === 'n' || k === 'N') { callWave(); }
-      else if (k === 'Escape') { U.closeMenu(); }
+      else if (k === 'Escape') { U.closeMenu(); U.mon = null; }
       else if (k === 'u' || k === 'U') { const t = (U.menu && U.menu.tower) || (U.hover && U.hover.tower); if (t) { touchInput(); doUpgrade(t); } }
       else if (k === 'x' || k === 'X' || k === 'Delete' || k === 'Backspace') { const t = U.menu && U.menu.tower; if (t) { touchInput(); if (U.menu.sellArm) doSell(t); else { U.menu.sellArm = true; sfx('uiHover', t.x, t.z, .8); } } }
       else if (k === 'p' || k === 'P') { togglePause(); }
@@ -159,10 +159,45 @@ const UI = (() => {
     }
     return best ? { pad: best, tower: best.tower } : null;
   }
+  function pickMon(mx, my) {
+    if (!G.B || G.phase !== 'play') return null;
+    const cam = R.cam, min = (U.touch ? 22 : 9) * (R.dpr || 1); let best = null, bd = 1;
+    for (const m of G.mons) {
+      if (m.dead || (!m.vis && !m.fly)) continue;
+      const h = m.def.top * m.scale / m.def.scale;
+      _pv.set(m.x, m.y, m.z).project(cam); if (_pv.z > 1) continue;
+      const ax = (_pv.x * .5 + .5) * R.dw, ay = (1 - (_pv.y * .5 + .5)) * R.dh;
+      _pv.set(m.x, m.y + h, m.z).project(cam);
+      const dx = (_pv.x * .5 + .5) * R.dw - ax, dy = (1 - (_pv.y * .5 + .5)) * R.dh - ay, L = dx * dx + dy * dy || 1;
+      const r = Math.max(min, m.rad * Math.sqrt(L) / h * 1.2), t = clamp(((mx - ax) * dx + (my - ay) * dy) / L, 0, 1), d = Math.hypot(mx - ax - dx * t, my - ay - dy * t) / r;
+      if (d < bd) { bd = d; best = m; }
+    }
+    return best;
+  }
+  function monName(n, ty) { const nm = MON[ty].name.toLowerCase(); return n === 1 ? 'a ' + nm : n + ' ' + (nm.endsWith('y') ? nm.slice(0, -1) + 'ies' : nm + 's'); }
+  function monTraits(d) {
+    const out = [], pc = v => Math.round(v * 100) + '%';
+    if (d.fly) out.push('Flies. Only archers and spires can hit it.');
+    if (d.armor) out.push('Arrows do ' + pc(d.armor) + ' damage.');
+    if (d.slowRes) out.push('Slowing works ' + pc(d.slowRes) + ' less.');
+    if (d.ghost) out.push('Fades for ' + d.ghost[0] + 's in every ' + (d.ghost[0] + d.ghost[1]).toFixed(1) + 's. While faded, arrows and swords miss and other hits do half.');
+    if (d.slip) out.push('Slips past footmen.');
+    if (d.split) out.push('Splits into ' + monName(d.split[1], d.split[0]) + ' when it dies.');
+    if (d.summon) out.push('Calls ' + monName(d.summon.n, d.summon.type) + ' every ' + d.summon.every + 's.');
+    if (d.aura) out.push('Monsters near it move ' + pc(d.aura[1]) + ' faster.');
+    if (d.regen) out.push('Heals ' + (d.regen * 100).toFixed(1) + '% of its health a second when not hit.');
+    if (d.explode) out.push('Blows up when it dies, hurting monsters and footmen near it.');
+    if (d.frenzy) out.push('Up to ' + pc(d.frenzy) + ' faster as it gets hurt.');
+    if (d.enrage) out.push(pc(d.enrage[1] - 1) + ' faster below ' + pc(d.enrage[0]) + ' health.');
+    if (d.stomp) out.push('Stomps every ' + d.stomp.every + 's, freezing towers near it for ' + d.stomp.stun + 's.');
+    return out;
+  }
   function onTap(x, y, held) {
     const now = performance.now();
     const b = held && inRect(held, x, y, U.touch ? 44 : 8) ? held : btnAt(x, y); if (b) { if (!b.hud) touchInput(); b.fn(); return; }
     if (inRect(U.menuRect, x, y, 0)) return;
+    const mo = U.armed ? null : pickMon(x, y);
+    if (mo) { U.lastTap.t = -9; if (U.mon === mo) U.mon = null; else { U.mon = mo; U.menu = null; } sfx('uiHover', mo.x, mo.z, .9); buzz(6); return; }
     const h = pickPad(x, y);
     if (h) {
       touchInput(); U.lastTap.t = -9;
@@ -170,7 +205,7 @@ const UI = (() => {
       if (U.menu && U.menu.pad === h.pad) { U.menu = null; return; }
       U.menu = { pad: h.pad, tower: h.tower, t: 0, focus: 0, sel: null, sellArm: false }; U.armed = null; sfx('uiHover', h.pad.x, h.pad.z, .9); buzz(6); return;
     }
-    if (U.menu || U.armed) { U.menu = null; U.armed = null; U.lastTap.t = -9; return; }
+    if (U.menu || U.armed || U.mon) { U.menu = null; U.armed = null; U.mon = null; U.lastTap.t = -9; return; }
     if (now - U.lastTap.t < 330 && Math.hypot(x - U.lastTap.x, y - U.lastTap.y) < 40 * (R.dpr || 1)) { U.lastTap.t = -9; if (CAM.man && CAM.mzoom > 1.3) camReset(); else camZoomTo(Math.max(1.9, (CAM.man ? CAM.mzoom : CAM.zoom) * 1.6), x, y); }
     else { U.lastTap.t = now; U.lastTap.x = x; U.lastTap.y = y; }
   }
@@ -228,7 +263,10 @@ const UI = (() => {
       let range = 0; if (tgt.tower) range = tgt.tower.range; else { const kind = (U.menu && (U.menu.sel || (U.hotBtn && U.hotBtn.kind))) || U.armed || (U.menu && U.btns[U.menu.focus] && U.gp.active && U.btns[U.menu.focus].kind) || 'archer'; range = TOWER[kind].range[0]; }
       setRing(U.rangeMesh, pad.x, pad.z, range, .07); U.rangeMesh.material.opacity = .34;
     } else { U.padMesh.visible = false; U.rangeMesh.visible = false; }
-    R.canvas.style.cursor = U.panning ? 'grabbing' : (U.hotBtn || U.hover || U.hudHot) ? 'pointer' : 'default';
+    if (U.mon && (U.mon.dead || G.phase !== 'play')) U.mon = null;
+    U.monHover = (U.inside && !U.touch && !U.hotBtn && !U.hudHot && !U.panning && !U.armed) ? pickMon(U.mx, U.my) : null;
+    if (U.mon) { const m = U.mon; setRing(U.monMesh, m.x, m.z, m.rad * 1.3 + .3, .1); U.monMesh.material.opacity = .75 + .25 * Math.sin(G.t * 6); } else U.monMesh.visible = false;
+    R.canvas.style.cursor = U.panning ? 'grabbing' : (U.hotBtn || U.hover || U.hudHot || U.monHover) ? 'pointer' : 'default';
   }
 
   function draw() {
@@ -316,7 +354,7 @@ const UI = (() => {
     } else {
       const first = U.titleT < 16, a = tch ? sat(Math.min(U.titleT - 7.2, first ? 1 : 3 - U.moved, U.manual && !first ? 0 : 1, 62 - U.titleT)) : sat(Math.min(U.titleT - 7.2, 3 - Math.min(U.moved, U.idle > 20 ? U.moved : 0) + (U.titleT < 18 ? 8 : 0)));
       if (a > .02 && !U.menu) {
-        const parts = tch ? ['Tap a pad to build', 'Drag to look around', 'Pinch or double-tap to zoom'] : ['Click a pad to build', '1-4 pick a tower', 'N calls the next wave', 'Wheel zooms, drag moves the view'];
+        const parts = tch ? ['Tap a pad to build', 'Tap a monster to see its card', 'Drag to look around', 'Pinch or double-tap to zoom'] : ['Click a pad to build', 'Click a monster to see its card', '1-4 pick a tower', 'N calls the next wave', 'Wheel zooms, drag moves the view'];
         let lines = [parts.join(' · ')]; if (tw(lines[0]) + pad * 2 > boxW) { lines = parts.length > 3 ? [parts.slice(0, 2).join(' · '), parts.slice(2).join(' · ')] : parts; if (lines.some(l => tw(l) + pad * 2 > boxW)) lines = parts; }
         let w = 0; for (const l of lines) w = Math.max(w, tw(l)); w += pad * 2; const h = LH * lines.length + pad * 2 - s, hx = Math.round((iL + Wr - w) / 2), hy = yUp - h;
         if (w <= boxW) { c.globalAlpha = a; plate(hx, hy, w, h); lines.forEach((l, k) => text(l, hx + w / 2, hy + pad - s + k * LH, COLR.dim, { align: 'c' })); c.globalAlpha = 1; }
@@ -331,6 +369,26 @@ const UI = (() => {
     if (U.msg) {
       const m = U.msg; m.t += R.frameDt; const a = sat(Math.min(m.t * 3, (m.dur - m.t) * 2));
       if (m.t >= m.dur) U.msg = null; else { let sc = s + (m.big ? 2 : 1); while (sc > 2 && PX.measure(m.text) * sc + pad * 4 > Wr - iL - 6 * s) sc--; const w = PX.measure(m.text) * sc + pad * 4, h = PX.LINE * sc + pad * 2; c.globalAlpha = a; const yb = Math.max(Math.round(H * .2), y0 + topH + 4 * s); plate(Math.round(W / 2 - w / 2), yb, w, h, { bd: m.big ? COLR.ember : COLR.bdHi }); PX.text(c, m.text, W / 2, yb + pad, sc, m.big ? '#ffd9a8' : COLR.tx, { align: 'c' }); c.globalAlpha = 1; }
+    }
+    U.monRect = null;
+    if (U.mon) {
+      const m = U.mon, d = m.def, mp = 6 * s, maxW = Math.min(boxW - mp * 2, 34 * 6 * s), key = m.type + '|' + maxW;
+      let lines = U.monCard[key];
+      if (!lines) { lines = []; if (d.tip) for (const l of wrap(d.tip, maxW)) lines.push([l, COLR.dim]); for (const t of monTraits(d)) wrap(t, maxW).forEach((l, i) => lines.push([(i ? '  ' : '- ') + l, COLR.ok])); U.monCard[key] = lines; }
+      const rows = [['Health', Math.ceil(Math.max(0, m.hp)) + ' / ' + Math.round(m.maxHp)], ['Speed', d.spd.toFixed(1)], ['Hits footmen', d.dmg ? Math.round(d.dmg * G.dmgMul) + ' every ' + d.atkT.toFixed(1) + 's' : 'Never'], ['Gets through', '-' + d.lives + ' fire'], ['Bounty', Math.round(d.bounty * G.bountyMul) + ' gold']];
+      let st = d.boss ? 'Boss' : ''; const add = w => { st = st ? st + ' · ' + w : w; };
+      if (m.dying) add('Falling'); else { if (m.eth) add('Faded'); if (m.rage) add('Enraged'); if (m.slowT > 0 && m.slowF > 0) add('Slowed'); if (m.haste > 0) add('Hasted'); if (m.foe && !m.foe.dead) add('Fighting'); }
+      let lw = 0, vw = tw('0000 / 0000'); for (const r of rows) { lw = Math.max(lw, tw(r[0])); vw = Math.max(vw, tw(r[1])); }
+      let w = Math.max(lw + 6 * s + vw, tw(d.name) + 12 * s, tw(st)); for (const l of lines) w = Math.max(w, tw(l[0])); w += mp * 2;
+      const h = mp * 2 + LH + 4 * s + 2 * s + 4 * s + rows.length * (LH + s) + (st ? LH + s : 0) + (lines.length ? 3 * s + lines.length * LH : 0);
+      const cx = x0, cy = y0 + topH + g3, hotM = over(cx, cy, w, h);
+      U.monRect = { id: 'mon', x: cx, y: cy, w, h, hot: hotM, fn: () => { U.mon = null; sfx('uiClick', CAM.x, CAM.z, .6); }, hud: true }; U.hud.push(U.monRect); if (hotM) U.hudHot = true;
+      plate(cx, cy, w, h, { bd: d.boss ? COLR.ember : hotM ? COLR.bdHi : '#8a6a3a' });
+      let ty = cy + mp - s; text(d.name, cx + mp, ty, COLR.amber); text('x', cx + w - mp - tw('x'), ty, hotM ? COLR.tx : COLR.dim); ty += LH + 4 * s;
+      const f = sat(m.hp / m.maxHp), bw2 = w - mp * 2; c.fillStyle = '#2a2620'; c.fillRect(cx + mp, ty, bw2, 2 * s); c.fillStyle = f > .5 ? '#d9a13c' : f > .25 ? '#e0762c' : '#e04a32'; c.fillRect(cx + mp, ty, Math.round(bw2 * f), 2 * s); ty += 6 * s;
+      for (const r of rows) { text(r[0], cx + mp, ty, COLR.dim); text(r[1], cx + mp + lw + 6 * s, ty, COLR.tx); ty += LH + s; }
+      if (st) { text(st, cx + mp, ty, d.boss ? COLR.ember : COLR.cold); ty += LH + s; }
+      if (lines.length) { ty += 3 * s; for (const l of lines) { text(l[0], cx + mp, ty, l[1]); ty += LH; } }
     }
     U.menuRect = null;
     if (U.menu && G.phase === 'play') {

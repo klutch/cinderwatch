@@ -23,7 +23,7 @@ A handful of firelit towers hold the great beacon of a ruined keep against endle
 - **Light as the main character.** A flickering beacon, a brazier on every tower, flaming arrows, cannon flashes and chain lightning, with moving shadows.
 - **A miniature look.** The scene is drawn at about half resolution, then given an ordered dither, a depth-aware tilt-shift blur, a vignette and film grain.
 - **No asset files.** Every model, texture and sound is generated in code.
-- **Small comforts.** The first time each monster appears, a line says what it does. Tower menus show what the next level brings. The wave plate shows the gold for calling a wave early. Your best wave and your mute setting are remembered.
+- **Small comforts.** The first time each monster appears, a line says what it does. Click any monster for a card with its stats and powers. Tower menus show what the next level brings. The wave plate shows the gold for calling a wave early. Your best wave and your mute setting are remembered.
 
 ![Frostfall, Mirefen, Emberscar and Duskmesa](media/biomes.jpg)
 
@@ -38,6 +38,7 @@ The game opens paused, with you in command, and pauses again at the start of eac
 | Hover a pad or tower | Highlight it and show its range |
 | Click or tap an empty pad | Open the build menu |
 | Click or tap a tower | Upgrade or sell |
+| Click a monster | Show its card: health, speed, damage, bounty and special powers; click it or press `Esc` to close |
 | `1` to `4` | Pick a tower kind |
 | `U` | Upgrade the hovered or selected tower |
 | `X` | Sell the selected tower (press twice, or click Sell twice, to confirm) |
@@ -65,6 +66,7 @@ The game plays in portrait and in landscape, and follows the screen when it turn
 | Tap an empty pad | Open the build menu |
 | Tap a tower in the menu | Show what it does and its range; tap it again to build |
 | Tap a built tower | Upgrade, or sell (sell asks for a second tap) |
+| Tap a monster | Show its card; tap the card or the ground to close |
 | Tap the wave plate | Call the next wave early |
 | Tap the commander plate | Hand command back to the AI, or take it |
 | Drag | Move the view |
