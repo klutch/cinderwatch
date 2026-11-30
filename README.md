@@ -2,7 +2,7 @@
 
 A self-playing 3D isometric tower defense in a single HTML file.
 
-A handful of firelit towers hold the great beacon of a ruined keep against endless columns of monsters, across five lands from a dark mountain pass to a snowfield, a bog, a lava scar and a desert at dusk. An AI commander plays from the moment the page loads, and you can take over at any time.
+A handful of firelit towers hold the great beacon of a ruined keep against endless columns of monsters, across five lands from a dark mountain pass to a snowfield, a bog, a lava scar and a desert at dusk. The game opens paused with you in command. An AI commander can take over at any time.
 
 **[Play it in your browser](https://kevintngo.github.io/cinderwatch/)** · [Watch 20 seconds of gameplay](https://kevintngo.github.io/cinderwatch/media/gameplay-20s.mp4)
 
@@ -31,7 +31,7 @@ A handful of firelit towers hold the great beacon of a ruined keep against endle
 
 ## Controls
 
-The game needs no input. Your first command puts you in charge, and the AI commander stays out until you hand the battle back.
+The game opens paused, with you in command. Press `Space` to start. The AI commander only plays if you hand the battle to it.
 
 | Input | Action |
 | --- | --- |
@@ -41,10 +41,10 @@ The game needs no input. Your first command puts you in charge, and the AI comma
 | `1` to `4` | Pick a tower kind |
 | `U` | Upgrade the hovered or selected tower |
 | `X` | Sell the selected tower (press twice, or click Sell twice, to confirm) |
-| `Space` | Call the next wave early |
+| `N` | Call the next wave early |
 | `C`, or click the commander plate | Hand command back to the AI, or take it |
 | `M` | Mute (remembered for next time) |
-| `P` | Pause; you can still look around and build |
+| `Space` or `P` | Pause; you can still look around and build |
 | `Tab` | Game speed: 1x, 2x, 3x |
 | Mouse wheel or trackpad pinch | Zoom toward the pointer |
 | `+` and `-`, or the buttons in the corner | Zoom in and out |
