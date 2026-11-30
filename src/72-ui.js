@@ -89,7 +89,7 @@ const UI = (() => {
       if (e.repeat) return; audioGesture(); U.keepAwake(); U.touch = false;
       const k = e.key;
       if (k >= '1' && k <= '' + TOWER_KINDS.length) { pickKind(TOWER_KINDS[+k - 1]); e.preventDefault(); }
-      else if (k === ' ') { togglePause(); e.preventDefault(); }
+      else if (k === ' ' || k === 'Enter') { if (G.phase === 'shop') doContinue(); else if (k === ' ') togglePause(); e.preventDefault(); }
       else if (k === 'n' || k === 'N') { callWave(); }
       else if (k === 'Escape') { U.closeMenu(); U.mon = null; }
       else if (k === 'u' || k === 'U') { const t = (U.menu && U.menu.tower) || (U.hover && U.hover.tower); if (t) { touchInput(); doUpgrade(t); } }
@@ -105,6 +105,7 @@ const UI = (() => {
     });
   }
   const PAN = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1], KeyA: [1, 0], KeyD: [-1, 0], KeyW: [0, 1], KeyS: [0, -1] };
+  function doContinue() { if (continueShop()) { sfx('uiClick', CAM.x, CAM.z, .8); buzz(10); } }
   function togglePause() { G.paused = !G.paused; sfx('uiClick', CAM.x, CAM.z, .6); }
   function cycleSpeed() { G.speed = G.speed % 3 + 1; if (G.paused) G.paused = false; sfx('uiClick', CAM.x, CAM.z, .6); }
   function soundTap() { if (AU.ready && U.sndArmed) setMute(!AU.muted); }
@@ -217,6 +218,7 @@ const UI = (() => {
   }
   function pollGamepad(dt) {
     const pads = navigator.getGamepads ? navigator.getGamepads() : []; let gp = null; for (const p of pads) if (p && p.connected) { gp = p; break; }
+    if (gp && G.phase === 'shop') { const a = !!(gp.buttons[0] && gp.buttons[0].pressed); if (a && !U.gp.prev[0]) doContinue(); U.gp.prev[0] = a; return; }
     if (!gp || !G.B || G.phase !== 'play') return;
     const st = U.gp, b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), was = i => !!st.prev[i], hit = i => b(i) && !was(i);
     let ax = (Math.abs(gp.axes[0]) > .5 ? Math.sign(gp.axes[0]) : 0) + (b(15) ? 1 : 0) - (b(14) ? 1 : 0), ay = (Math.abs(gp.axes[1]) > .5 ? Math.sign(gp.axes[1]) : 0) + (b(13) ? 1 : 0) - (b(12) ? 1 : 0);
@@ -298,7 +300,7 @@ const UI = (() => {
     const wn = 'Wave ' + Math.max(1, waveNumber()), callable = G.phase === 'play' && !G.spawning && !G.bossWave && G.nextIn > .4;
     let sub, frac = -1;
     if (G.phase === 'play') { if (!G.spawning && !G.bossWave && G.nextIn > 0) { sub = callable && (tch || over(U.waveRect ? U.waveRect.x : -1, U.waveRect ? U.waveRect.y : -1, U.waveRect ? U.waveRect.w : 0, U.waveRect ? U.waveRect.h : 0)) ? (tch ? 'Tap to call · +' : 'Call now · +') + Math.round(G.nextIn * 3) : 'Next wave in ' + Math.ceil(G.nextIn); frac = 1 - G.nextIn / 6.5; } else { const n = G.mons.length + G.queue.length; sub = n + ' on the road'; } }
-    else sub = G.phase === 'defeat' ? 'The fire has died' : G.phase === 'clear' ? 'Boss defeated' : 'A new pass awaits';
+    else sub = G.phase === 'defeat' ? 'The fire has died' : G.phase === 'clear' ? 'Boss defeated' : G.phase === 'shop' ? 'The merchant\'s camp' : 'A new pass awaits';
     const bw = PX.iconSize('banner')[0] * s, wW = Math.max(bw + 3 * s + tw(wn), tw(sub), tw('Next wave in 0'), tw('Tap to call · +00')) + pad * 2 + 4 * s, hW = LH * 2 + pad * 2 + s;
     const you = U.playerActive(), ct = you ? 'You command' : 'AI commander', cs = tch ? (you ? 'Tap for the AI' : 'Tap a pad to play') : (you ? 'Click here for the AI' : 'Click a pad to take over');
     const ic = you ? 'hand' : 'helm', icw = PX.iconSize(ic)[0] * s, cW = Math.max(icw + 3 * s + tw(ct), tw(cs)) + pad * 2 + 2 * s, xc = Wr - cW - 5 * s, g3 = 3 * s;
@@ -348,14 +350,27 @@ const UI = (() => {
     const wrap = (str, maxW) => { const out = []; let cur2 = ''; for (const wd of str.split(' ')) { const t = cur2 ? cur2 + ' ' + wd : wd; if (cur2 && tw(t) > maxW) { out.push(cur2); cur2 = wd; } else cur2 = t; } if (cur2) out.push(cur2); return out; };
     const boxW = Wr - iL - 10 * s;
     if (G.paused) { const k = s + 1, t1 = 'Paused', w = PX.measure(t1) * k + pad * 4, h = PX.LINE * k + pad * 2; plate(Math.round(W / 2 - w / 2), yUp - h, w, h, { bd: COLR.bdHi }); PX.text(c, t1, W / 2, yUp - h + pad, k, COLR.amber, { align: 'c' }); yUp -= h + g3; }
+    U.contRect = null;
+    if (G.phase === 'shop' && G.shop) {
+      const S = G.shop;
+      if (S.ready) {
+        const k = s * 2, lbl = U.playerActive() ? 'Continue' : 'Continue (' + Math.max(1, Math.ceil(S.auto)) + ')', w = PX.measure('Continue (0)') * k + pad * 4, h = PX.LINE * k + pad * 2, xC = Math.round(W / 2 - w / 2), yC = yUp - h;
+        const hot = over(xC, yC, w, h), down = U.press === 'cont', dy = down ? s : 0;
+        plate(xC, yC + dy, w, h, hot || down ? { bd: COLR.bdHi, bg: COLR.bg2 } : { bd: COLR.bdHi });
+        PX.text(c, lbl, W / 2, yC + pad + dy, k, hot ? '#ffe2a0' : '#ffd9a8', { align: 'c' });
+        U.contRect = { id: 'cont', x: xC, y: yC, w, h, hot, fn: doContinue, hud: true }; U.hud.push(U.contRect); if (hot) U.hudHot = true; yUp -= h + g3;
+      }
+      const a = sat(G.phaseT * 1.2), l1 = 'The merchant\'s camp', l2 = 'Next: ' + S.bio.name, w = Math.max(tw(l1), tw(l2)) + pad * 2, h = LH * 2 + pad * 2;
+      c.globalAlpha = a; plate(Math.round(W / 2 - w / 2), yUp - h, w, h); text(l1, W / 2, yUp - h + pad, COLR.amber, { align: 'c' }); text(l2, W / 2, yUp - h + pad + LH + s, COLR.dim, { align: 'c' }); c.globalAlpha = 1; yUp -= h + g3;
+    }
     if (U.tip && !U.menu) {
       const d = MON[U.tip.type], a = sat(Math.min(U.tip.t * 4, (5.2 - U.tip.t) * 2)), head = (d.boss ? 'Boss: ' : 'New: ') + d.name, lines = wrap(d.tip, Math.min(boxW - pad * 2, 46 * 6 * s));
       let w = tw(head); for (const l of lines) w = Math.max(w, tw(l)); w += pad * 2; const h = LH * (lines.length + 1) + pad * 2 - s, x = Math.round((iL + Wr - w) / 2), y = yUp - h;
       c.globalAlpha = a; plate(x, y, w, h, { bd: d.boss ? COLR.ember : '#8a6a3a' }); text(head, x + w / 2, y + pad - s, COLR.amber, { align: 'c' }); lines.forEach((l, k) => text(l, x + w / 2, y + pad - s + (k + 1) * LH, COLR.tx, { align: 'c' })); c.globalAlpha = 1; yUp = y - g3;
     } else {
       const first = U.titleT < 16, a = tch ? sat(Math.min(U.titleT - 7.2, first ? 1 : 3 - U.moved, U.manual && !first ? 0 : 1, 62 - U.titleT)) : sat(Math.min(U.titleT - 7.2, 3 - Math.min(U.moved, U.idle > 20 ? U.moved : 0) + (U.titleT < 18 ? 8 : 0)));
-      if (a > .02 && !U.menu) {
-        const parts = tch ? ['Tap a pad to build', 'Tap a monster to see its card', 'Drag to look around', 'Pinch or double-tap to zoom'] : ['Click a pad to build', 'Click a monster to see its card', '1-4 pick a tower', 'N calls the next wave', 'Wheel zooms, drag moves the view'];
+      if (a > .02 && !U.menu && G.phase === 'play') {
+        const parts = tch ? ['Tap a pad to build', 'Tap a monster to see its card', 'Drag to look around', 'Pinch or double-tap to zoom'] : ['Click a pad to build', 'Click a monster to see its card', '1-' + TOWER_KINDS.length + ' pick a tower', 'N calls the next wave', 'Wheel zooms, drag moves the view'];
         let lines = [parts.join(' · ')]; if (tw(lines[0]) + pad * 2 > boxW) { lines = parts.length > 3 ? [parts.slice(0, 2).join(' · '), parts.slice(2).join(' · ')] : parts; if (lines.some(l => tw(l) + pad * 2 > boxW)) lines = parts; }
         let w = 0; for (const l of lines) w = Math.max(w, tw(l)); w += pad * 2; const h = LH * lines.length + pad * 2 - s, hx = Math.round((iL + Wr - w) / 2), hy = yUp - h;
         if (w <= boxW) { c.globalAlpha = a; plate(hx, hy, w, h); lines.forEach((l, k) => text(l, hx + w / 2, hy + pad - s + k * LH, COLR.dim, { align: 'c' })); c.globalAlpha = 1; }

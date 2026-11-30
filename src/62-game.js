@@ -158,6 +158,8 @@ function setPhase(p) {
   if (p === 'defeat') { UI.banner('The beacon is out', 4.2, true); UI.closeMenu(); sfx('beaconOut', G.B.beacon.x, G.B.beacon.z, 1.2); fxEmbers(G.B.beacon.x, G.B.beacon.y, G.B.beacon.z, 60, .8); for (let i = 0; i < 14; i++) fxSmoke(G.B.beacon.x + rr(-.4, .4), G.B.beacon.y + rr(0, 1), G.B.beacon.z + rr(-.4, .4), rr(-.3, .3), rr(.8, 2), rr(-.3, .3), rr(2, 4), 1, 2, .2, .2, .22, .6, { drag: .5, rise: .2 }); }
   if (p === 'crumble') startCrumble();
   if (p === 'rise') startRise();
+  if (p === 'shop') startShop();
+  if (p === 'shopOut') leaveShop();
 }
 function startCrumble() {
   const B = G.B;
@@ -196,10 +198,34 @@ function beginBattle(first) {
   G.lives = G.maxLives; G.gold = (G.carry ? G.gold : 0) + 300 + 80 * G.level; G.carry = false; G.bountyMul = 1 + .18 * G.level; G.dmgMul = 1.55 + .2 * G.level; G.press = lerp(G.press, 1, .5); UI.goldShown = G.gold; G.k = 0; G.leaks = 0; G.leakTypes = {}; G.spawning = false; G.bossWave = false; G.nextIn = first ? .9 : 1.6; G.queue = []; AI.think = .15; AI.wait = 0;
   G.phase = 'play'; G.phaseT = 0; G.paused = true;
 }
+function fallStep(pieces, t) {
+  let done = true;
+  for (const p of pieces) {
+    const u = t - p.delay;
+    if (u < 0) { p.mesh.position.set(p.cx + rr(-.03, .03) * sat(t * 2), p.cy, p.cz + rr(-.03, .03) * sat(t * 2)); done = false; continue; }
+    const y = p.cy - 9 * u * u - u * 1.2; p.mesh.position.set(p.cx, y, p.cz); p.mesh.rotation.set(p.spin.x * u * .5, p.spin.y * u * .25, p.spin.z * u * .5);
+    if (!p.dusted) { p.dusted = true; fxDust(p.cx, 0, p.cz, 5, 2.2, { speed: 2.5, life: 1.4 }); FX.shake = Math.min(1, FX.shake + .12); }
+    if (y > -60) done = false; else p.mesh.visible = false;
+  }
+  return done;
+}
+function riseStep(pieces, t) {
+  let done = true;
+  for (const p of pieces) {
+    const u = (t - p.delay) / (p.kind === 'chunk' ? 1.15 : .8);
+    if (u < 0) { done = false; continue; }
+    p.mesh.visible = true;
+    if (u >= 1) { p.mesh.position.set(p.cx, p.cy, p.cz); p.mesh.rotation.set(0, 0, 0); if (!p.set) { p.set = true; if (p.kind !== 'chunk') { fxDust(p.cx, p.cy + .2, p.cz, 12, 2.2, { speed: 3 }); FX.shake = Math.min(1, FX.shake + .3); sfx('hammer', p.cx, p.cz, 1, .1); } } continue; }
+    done = false; const e = easeOut(u), k = 1 - e;
+    if (p.kind === 'chunk') { p.mesh.position.set(p.cx, p.cy - 30 * k, p.cz); p.mesh.rotation.set(p.spin.x * k * .7, p.spin.y * k * .5, p.spin.z * k * .7); }
+    else { const d = 1 - u * u; p.mesh.position.set(p.cx, p.cy + 16 * d, p.cz); p.mesh.rotation.set(0, 0, 0); }
+  }
+  return done;
+}
 function updatePhase(dt) {
   G.phaseT += dt; const B = G.B, t = G.phaseT;
-  updateBiomeLook(dt); LT.envK = damp(LT.envK, G.phase === 'crumble' ? 0 : (G.phase === 'rise' && t < 2.4 ? 0 : 1), 2, dt); LT.beaconMul = damp(LT.beaconMul, B.bio.beacon || 1, 2, dt);
-  const want = G.phase === 'defeat' ? 0 : (G.phase === 'rise' ? (t > B.igniteAt ? 1 : 0) : 1);
+  updateBiomeLook(dt); const inShop = G.phase === 'shop' || G.phase === 'shopOut'; LT.envK = damp(LT.envK, G.phase === 'crumble' || inShop ? 0 : (G.phase === 'rise' && t < 2.4 ? 0 : 1), 2, dt); LT.beaconMul = damp(LT.beaconMul, B.bio.beacon || 1, 2, dt);
+  const want = G.phase === 'defeat' || inShop ? 0 : (G.phase === 'rise' ? (t > B.igniteAt ? 1 : 0) : 1);
   LT.beaconOn = damp(LT.beaconOn, want, want ? 3 : 1.6, dt);
   LT.beaconLevel = damp(LT.beaconLevel, G.lives / G.maxLives, 3, dt);
   if (B.beaconFlame) { const f = B.beaconFlame, lv = LT.beaconLevel; f.on = LT.beaconOn; f.size = 2.35 * (.42 + .58 * lv) * (1 - .32 * LT.beaconGutter); f.embers = 1 + 2 * lv + 6 * LT.beaconGutter; }
@@ -209,26 +235,18 @@ function updatePhase(dt) {
     for (const tw of G.towers) { tw.em.on = damp(tw.em.on, 0, 1.5 + tw.idx * .15, dt); if (tw.flame) tw.flame.on = tw.em.on; if (tw.flame2) tw.flame2.on = tw.em.on; }
     if (t > 4.4) { G.level = 0; G.press = Math.max(.8, G.press * .85); G.run++; setPhase('crumble'); }
   } else if (G.phase === 'crumble') {
-    let done = true;
-    for (const p of B.pieces) {
-      const u = t - p.delay;
-      if (u < 0) { p.mesh.position.set(p.cx + rr(-.03, .03) * sat(t * 2), p.cy, p.cz + rr(-.03, .03) * sat(t * 2)); done = false; continue; }
-      const y = p.cy - 9 * u * u - u * 1.2; p.mesh.position.set(p.cx, y, p.cz); p.mesh.rotation.set(p.spin.x * u * .5, p.spin.y * u * .25, p.spin.z * u * .5);
-      if (!p.dusted) { p.dusted = true; fxDust(p.cx, 0, p.cz, 5, 2.2, { speed: 2.5, life: 1.4 }); FX.shake = Math.min(1, FX.shake + .12); }
-      if (y > -60) done = false; else p.mesh.visible = false;
-    }
-    if (done || t > 5.2) { if (G.advance) { G.level++; G.advance = false; G.carry = true; } setPhase('rise'); }
+    const done = fallStep(B.pieces, t);
+    if (done || t > 5.2) { if (G.advance) { G.level++; G.advance = false; G.carry = true; setPhase('shop'); } else setPhase('rise'); }
+  } else if (G.phase === 'shop') {
+    const S = G.shop;
+    if (riseStep(S.pieces, t) && !S.igniteAt) S.igniteAt = t + .3;
+    if (S.igniteAt && t > S.igniteAt && !S.lit) { S.lit = true; sfx('ignite', 0, 0, 1, .4); lightFlash(0, 2, 0, 0xffa050, 900, .5, 22); S.merchant.cast = 1; }
+    if (S.lit && t > S.igniteAt + .8) S.ready = true;
+    if (S.ready && !UI.playerActive()) { S.auto -= dt; if (S.auto <= 0) continueShop(); }
+  } else if (G.phase === 'shopOut') {
+    if (fallStep(G.shop.pieces, t) || t > 4) { disposeShop(); setPhase('rise'); }
   } else if (G.phase === 'rise') {
-    let done = true;
-    for (const p of B.pieces) {
-      const u = (t - p.delay) / (p.kind === 'chunk' ? 1.15 : .8);
-      if (u < 0) { done = false; continue; }
-      p.mesh.visible = true;
-      if (u >= 1) { p.mesh.position.set(p.cx, p.cy, p.cz); p.mesh.rotation.set(0, 0, 0); if (!p.set) { p.set = true; if (p.kind !== 'chunk') { fxDust(p.cx, p.cy + .2, p.cz, 12, 2.2, { speed: 3 }); FX.shake = Math.min(1, FX.shake + .3); sfx('hammer', p.cx, p.cz, 1, .1); } } continue; }
-      done = false; const e = easeOut(u), k = 1 - e;
-      if (p.kind === 'chunk') { p.mesh.position.set(p.cx, p.cy - 30 * k, p.cz); p.mesh.rotation.set(p.spin.x * k * .7, p.spin.y * k * .5, p.spin.z * k * .7); }
-      else { const d = 1 - u * u; p.mesh.position.set(p.cx, p.cy + 16 * d, p.cz); p.mesh.rotation.set(0, 0, 0); }
-    }
+    const done = riseStep(B.pieces, t);
     if (done && !B.igniteAt) { B.igniteAt = t + .25; }
     if (B.igniteAt && t > B.igniteAt && !B.lit) { B.lit = true; sfx('ignite', B.beacon.x, B.beacon.z, 1.3, 1); lightFlash(B.beacon.x, B.beacon.y + 1, B.beacon.z, 0xffa050, 2600, .7, 60); fxEmbers(B.beacon.x, B.beacon.y, B.beacon.z, 50, .6); FX.shake = .5; }
     if (B.lit && t > B.igniteAt + .7) { setBoardCasting(B, false); beginBattle(false); }

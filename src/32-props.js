@@ -187,6 +187,47 @@ const PROP = {
     S.box(.2, .35, .2, .42, 1.95, 0, c, m()); S.box(.1, 1.3, .08, -.5, 1.25, .2, COL.stoneL, m());
     S.rock(.2, .7, .1, .5, c); S.rock(.16, .5, .08, .75, c);
   },
+  sack(S, x, y, z, s, rng) {
+    const c = mulC(COL.clothT, .7 + .3 * rng());
+    S.ico(.22 * s, x, y + .2 * s, z, c, { sc: [1, 1.1, .9], l: L_CLOTH, d: 1, rough: .9 });
+    S.cyl(.07 * s, .1 * s, x, y + .42 * s, z, mulC(c, .85), { n: 6, l: L_CLOTH, rt: 1.4 }); S.cyl(.075 * s, .03 * s, x, y + .4 * s, z, COL.leather, { n: 6 });
+  },
+  // returns the flame position
+  lantern(S, x, y, z, h) {
+    const wd = COL.woodD, iron = COL.iron;
+    S.box(.1, h, .1, x, y + h / 2, z, wd, { l: L_WOOD }); S.box(.4, .07, .07, x + .16, y + h - .05, z, wd, { l: L_WOOD });
+    S.seg([x + .32, y + h - .05, z], [x + .32, y + h - .2, z], .012, .012, iron, { l: L_METAL, n: 3 });
+    const lx = x + .32, ly = y + h - .42;
+    S.box(.2, .04, .2, lx, ly + .17, z, iron, { l: L_METAL }); S.cone(.13, .1, lx, ly + .24, z, iron, { n: 4, l: L_METAL, r: [0, PI / 4, 0] });
+    S.box(.15, .26, .15, lx, ly, z, COL.ember, { emis: .8, jit: 0 }); S.box(.2, .04, .2, lx, ly - .15, z, iron, { l: L_METAL });
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) S.box(.025, .3, .025, lx + a * .09, ly, z + b * .09, iron, { l: L_METAL });
+    return [lx, ly + .02, z];
+  },
+  // returns the flame position
+  campfire(S, x, y, z, rng) {
+    for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + rng() * .3; S.rock(rng.range(.11, .16), x + Math.cos(a) * .42, y + .05, z + Math.sin(a) * .42, mulC(COL.stone, .8 + .3 * rng()), {}); }
+    for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + .4; S.seg([x + Math.cos(a) * .32, y + .04, z + Math.sin(a) * .32], [x - Math.cos(a) * .06, y + .26, z - Math.sin(a) * .06], .055, .045, COL.bark, { l: L_WOOD, n: 5 }); }
+    S.cyl(.2, .03, x, y + .03, z, COL.ember, { n: 7, emis: .7, jit: 0 });
+    return [x, y + .14, z];
+  },
+  rack(S, x, y, z, rng) {
+    const wd = COL.woodD, w = COL.wood;
+    for (const sg of [-1, 1]) S.box(.08, 1.0, .08, x + sg * .5, y + .5, z, wd, { l: L_WOOD });
+    S.box(1.1, .06, .08, x, y + .85, z, w, { l: L_WOOD }); S.box(1.1, .06, .08, x, y + .3, z + .12, w, { l: L_WOOD });
+    for (let i = 0; i < 4; i++) { const xx = x - .36 + i * .24; S.seg([xx, y + .02, z + .14], [xx, y + 1.5, z - .02], .02, .02, COL.woodL, { l: L_WOOD, n: 4 }); S.cone(.04, .16, xx, y + 1.58, z - .03, COL.steel, { n: 4, l: L_METAL }); }
+    S.cyl(.28, .05, x + .35, y + .42, z + .2, COL.woodD, { n: 8, r: [HPI - .25, 0, 0], l: L_WOOD }); S.cyl(.1, .07, x + .35, y + .43, z + .24, COL.ironL, { n: 6, r: [HPI - .25, 0, 0], l: L_METAL });
+  },
+  // counter faces +z; canopy stripes alternate col and col2
+  stall(S, rng, w, d, col, col2) {
+    const wd = COL.woodD, wl = COL.woodL, hB = 2.35, hF = 1.95, z0 = -d / 2, z1 = d / 2;
+    for (const sx of [-1, 1]) { S.box(.1, hB, .1, sx * w / 2, hB / 2, z0, wd, { l: L_WOOD }); S.box(.1, hF, .1, sx * w / 2, hF / 2, z1, wd, { l: L_WOOD }); }
+    S.box(w - .1, .9, .12, 0, .45, z1 - .02, COL.wood, { l: L_WOOD }); S.box(w + .1, .08, .44, 0, .94, z1 - .12, wl, { l: L_WOOD });
+    for (let i = 0; i < 5; i++) S.box(.03, .82, .02, -w / 2 + .25 + i * (w - .5) / 4, .45, z1 + .05, wd, { l: L_WOOD });
+    S.box(w - .2, .06, .4, 0, 1.5, z0 + .1, wl, { l: L_WOOD });
+    const n = 7, sl = Math.atan2(hB - hF, d), len = Math.hypot(hB - hF, d) + .3;
+    for (let i = 0; i < n; i++) { const x = -w / 2 - .1 + (i + .5) * (w + .2) / n; S.box((w + .2) / n, .05, len, x, (hB + hF) / 2 + .05, 0, i & 1 ? col2 : col, { l: L_CLOTH, r: [sl, 0, 0], emis: .02 }); }
+    for (let i = 0; i < n; i++) { const xa = -w / 2 - .1 + i * (w + .2) / n; clothPanel(S, { x0: xa, x1: xa + (w + .2) / n, yTop: hF + .02, len: .28, z: z1 + .16, col: i & 1 ? col2 : col, rng, nx: 1, ny: 2, rag: 0, sway: .4 }); }
+  },
   tuft(S, rng) {
     const c = mulC(mixC(COL.tuftA, COL.tuftB, rng() * .6), .8 + .5 * rng());
     for (let k = 0; k < rng.int(3, 5); k++) {

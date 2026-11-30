@@ -29,7 +29,7 @@ function updateCamera(dt) {
     for (const t of G.towers) if (t.recent > 5) { const w = Math.min(4, t.recent / 20); wx += t.x * w; wz += t.z * w; ws += w; }
   }
   let tx = wx / ws, tz = wz / ws; const l = Math.hypot(tx, tz), lim = lerp(10.5, 6.5, smooth(.62, 1.15, CAM.aspect)); if (l > lim) { tx *= lim / l; tz *= lim / l; }
-  const away = G.phase === 'clear' || G.phase === 'crumble' || G.phase === 'rise';
+  const shop = G.phase === 'shop', away = G.phase === 'clear' || G.phase === 'crumble' || G.phase === 'rise' || shop || G.phase === 'shopOut';
   if (away) { tx = 0; tz = 0; }
   CAM.fx = damp(CAM.fx, tx, .9, dt); CAM.fz = damp(CAM.fz, tz, .9, dt);
   CAM.sx = damp(CAM.sx, CAM.fx, .8, dt); CAM.sz = damp(CAM.sz, CAM.fz, .8, dt);
@@ -38,22 +38,23 @@ function updateCamera(dt) {
   if (CAM.man) { CAM.x = CAM.sx = CAM.mx; CAM.z = CAM.sz = CAM.mz; CAM.zoom = CAM.mzoom; }
   else {
     CAM.x = CAM.sx; CAM.z = CAM.sz;
-    const zt = away ? .62 : (G.phase === 'defeat' ? .92 : (boss ? 1.14 : 1));
+    const zt = shop ? Math.min(CAM.base * CAM.aspect / SHOP.view[0], CAM.base / SHOP.view[1]) : away ? .62 : (G.phase === 'defeat' ? .92 : (boss ? 1.14 : 1));
     CAM.zoom = damp(CAM.zoom, zt, zt < CAM.zoom ? 1.1 : .7, dt);
   }
-  CAM.y = damp(CAM.y, away ? -2.2 : .4, 1, dt);
+  CAM.y = damp(CAM.y, shop ? SHOP.camY : away ? -2.2 : .4, 1, dt);
   const lk = window.__cw && window.__cw.lock; if (lk) { CAM.x = lk[0]; CAM.z = lk[1]; CAM.zoom = lk[2] || 1; }
 }
 
 function camGrab() { if (!CAM.man) { CAM.man = true; CAM.mx = CAM.x; CAM.mz = CAM.z; CAM.mzoom = CAM.zoom; } }
 function camZoomMin() { return Math.min(1, CAM.base * CAM.aspect / 56, CAM.base / 46); }
+function camLocked() { return G.phase === 'crumble' || G.phase === 'rise' || G.phase === 'clear' || G.phase === 'shop' || G.phase === 'shopOut'; }
 function camPan(dx, dy) {
-  if (G.phase === 'crumble' || G.phase === 'rise' || G.phase === 'clear') return;
+  if (camLocked()) return;
   camGrab(); const upp = CAM.base * CAM.aspect / CAM.mzoom / R.dw, se = Math.sin(CAM.elev), sy = Math.sin(CAM.yaw), cy = Math.cos(CAM.yaw), du = dx * upp, dv = -dy * upp;
   CAM.mx = clamp(CAM.mx - cy * du + sy * dv / se, -17, 17); CAM.mz = clamp(CAM.mz + sy * du + cy * dv / se, -17, 17);
 }
 function camZoomAt(f, px, py) {
-  if (G.phase === 'crumble' || G.phase === 'rise' || G.phase === 'clear') return;
+  if (camLocked()) return;
   camGrab(); const z0 = CAM.mzoom, z1 = clamp(z0 * f, camZoomMin(), 3), k = 1 - z0 / z1, upp = CAM.base * CAM.aspect / z0 / R.dw;
   const a = (px - R.dw / 2) * upp * k, b = -(py - R.dh / 2) * upp * k / Math.sin(CAM.elev), sy = Math.sin(CAM.yaw), cy = Math.cos(CAM.yaw);
   CAM.mx = clamp(CAM.mx + cy * a - sy * b, -17, 17); CAM.mz = clamp(CAM.mz - sy * a - cy * b, -17, 17); CAM.mzoom = z1;
@@ -99,6 +100,7 @@ function step(rdt) {
   envSpray(dt, live);
   updateFX(dt, G.envT, false);
   updateDebris(dt, FX.groundAt, d => { UI.coinFrom(d.p.x, d.p.y, d.p.z, d.value || 0); fxTimed(5, d.p.x, d.p.y, d.p.z, .5, .5, 2.4, 1.8, .6, .8, .12); });
+  updateShop(dt);
   updatePhase(dt);
   updateCamera(dt);
   envLights(dt);
