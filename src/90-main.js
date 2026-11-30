@@ -107,7 +107,7 @@ function step(rdt) {
 }
 function audioStep(rdt) {
   if (!AU.ready) return;
-  let lit = 0; for (const t of G.towers) if (t.alive && t.em.on > .5 && t.kind !== 'spire') lit++;
+  let lit = 0; for (const t of G.towers) if (t.alive && t.em.on > .5 && t.kind !== 'spire' && t.kind !== 'ice') lit++;
   AU.setAmbience(sat((.3 + lit * .06) * LT.beaconOn + .05), sat((G.phase === 'play' ? .5 : .85) * G.B.bio.wind), G.bossAlive && G.phase === 'play' ? 1 : 0); AU.update(rdt);
 }
 function stepPaused(rdt) {
