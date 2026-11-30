@@ -839,7 +839,7 @@ function updateBiomeLook(dt) {
 }
 
 
-const BH = 18, CHUNK = 4, NCH = 9, CELL = 0.5, ROAD_HALF = 1.25, PATH_STEP = 0.3;
+const BH = 18, CHUNK = 2, NCH = 18, CELL = 0.5, ROAD_HALF = 1.25, PATH_STEP = 0.3;
 
 function segDist(px, pz, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
@@ -3312,7 +3312,7 @@ class Tower {
     if (this.kind === 'guard') { this.respawn = .2; }
     this.state = 'active'; this.appear = 0;
     fxDust(this.x, this.y + .2, this.z, 10, 1.3, { speed: 2.2 });
-    sfx('buildDone', this.x, this.z, 1);
+    sfx('buildDone', this.x, this.z, 1); addRipple(this.x, this.z);
     if (this.flame) fxEmbers(this.flame.x, this.flame.y, this.flame.z, 10, .2);
   }
   makeGun() {
@@ -4121,6 +4121,29 @@ function upgradeTower(t, byPlayer) {
   if (!t || t.lvl >= 2 || t.state !== 'active' || G.phase !== 'play') return false; const c = priceOf(t.def, t.lvl + 1); if (G.gold < c) return false;
   G.gold -= c; UI.goldShown = Math.min(UI.goldShown, G.gold); t.upgrade(); t.spent += c; t.lastPaid = c; UI.ping(t.x, t.y, t.z, byPlayer); return true;
 }
+const RIPPLE = { amp: .3, speed: 9, dur: .4, reach: 9 }, RIP = [];
+let _ripOn = false;
+function addRipple(x, z) { RIP.push({ x, z, t: 0 }); }
+function nearestTile(x, z) { let best = null, bd = 1e9; for (const p of G.B.pieces) if (p.kind === 'chunk') { const d = dist2(p.cx, p.cz, x, z); if (d < bd) { bd = d; best = p; } } return best; }
+function updateRipples(dt) {
+  if (!RIP.length && !_ripOn) return;
+  const B = G.B, { amp, speed, dur, reach } = RIPPLE;
+  for (let i = RIP.length - 1; i >= 0; i--) { RIP[i].t += dt; if (RIP[i].t > reach / speed + dur) swapRemove(RIP, i); }
+  for (const p of B.pieces) {
+    if (p.kind !== 'chunk') continue;
+    let h = 0;
+    for (const r of RIP) { const d = Math.hypot(p.cx - r.x, p.cz - r.z), u = r.t - d / speed; if (d < reach && u > 0 && u < dur) h += amp * (1 - d / reach) * Math.sin(PI * u / dur); }
+    p.lift = h; p.mesh.position.y = p.cy + h;
+  }
+  for (const t of G.towers) {
+    if (!t.tile) t.tile = nearestTile(t.x, t.z);
+    const dy = t.tile.lift - (t.lift || 0); t.lift = t.tile.lift; t.y += dy; t.group.position.y = t.y; t.em.y += dy;
+    if (t.flame) t.flame.y += dy; if (t.flame2) t.flame2.y += dy;
+  }
+  for (const p of B.pads) { if (!p.tile) p.tile = nearestTile(p.x, p.z); p.lift = p.tile.lift; }
+  _ripOn = RIP.length > 0;
+}
+function clearRipples() { RIP.length = 0; updateRipples(0); }
 const SELL_BACK = .25;
 // work not yet started (placed while paused) is refunded in full
 function sellValue(t) { const last = t.lastPaid, rate = perk('charter') ? .4 : SELL_BACK; return t.state !== 'active' && t.bt === 0 ? Math.round((t.spent - last) * rate + last) : Math.round(t.spent * rate); }
@@ -4198,7 +4221,7 @@ function setPhase(p) {
   if (p === 'shopOut') leaveShop();
 }
 function startCrumble() {
-  const B = G.B;
+  const B = G.B; clearRipples();
   for (const m of G.mons) if (!m.dead) { shatter(e => rigMonster(e), m, [0, 1, 0], { spread: 1.2, life: 1 }); removeMonster(m); }
   for (const f of G.men) if (!f.dead) { f.weapon = KIT.item.blade; shatter(e => rigHuman(KIT.foot, SPEC.foot, e), f, [0, 1, 0], { spread: 1, life: 1 }); f.dead = f.gone = true; f.alive = false; if (f.flame) removeFlame(f.flame); }
   G.mons.length = 0; G.men.length = 0; G.arrows.length = 0; G.spears.length = 0; G.shells.length = 0; G.stuck.length = 0;
@@ -6440,6 +6463,7 @@ function step(rdt) {
   if (live) {
     updateWaves(dt); aiThink(dt);
     for (const t of G.towers) if (t.alive) t.update(G.boost === 'fury' ? dt * 1.25 : dt);
+    updateRipples(dt);
     updateUnits(dt);
     for (let i = G.mons.length - 1; i >= 0; i--) if (G.mons[i].dead) swapRemove(G.mons, i);
     updateProjectiles(dt);
@@ -6449,9 +6473,10 @@ function step(rdt) {
       const k0 = (G.gold >= 70 ? 1 : .5) * (UI.manual ? 1.25 : 1);
       for (let i = 0; i < B.pads.length; i++) {
         const p = B.pads[i]; if (p.tower) continue;
-        _mm.compose(_mv.set(p.x, p.y, p.z), _mq.setFromAxisAngle(_upv, p.face + Math.sin(G.t * 1.3 + i * 2.1) * .3), _ms); KIT.marker.put(_mm, 0, null);
+        const py = p.y + (p.lift || 0);
+        _mm.compose(_mv.set(p.x, py, p.z), _mq.setFromAxisAngle(_upv, p.face + Math.sin(G.t * 1.3 + i * 2.1) * .3), _ms); KIT.marker.put(_mm, 0, null);
         const w = .5 + .5 * Math.sin(G.t * 2.1 + i * 1.7), sz = 3.7 + .25 * w, a = (.55 + .45 * w) * k0;
-        FX.add.push(p.x, p.y + .07, p.z, sz, sz, 0, 0, 2.6, 1.6, .55, a, 4, 0, .52, 1);
+        FX.add.push(p.x, py + .07, p.z, sz, sz, 0, 0, 2.6, 1.6, .55, a, 4, 0, .52, 1);
       }
     }
   }

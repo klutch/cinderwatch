@@ -316,7 +316,7 @@ class Tower {
     if (this.kind === 'guard') { this.respawn = .2; }
     this.state = 'active'; this.appear = 0;
     fxDust(this.x, this.y + .2, this.z, 10, 1.3, { speed: 2.2 });
-    sfx('buildDone', this.x, this.z, 1);
+    sfx('buildDone', this.x, this.z, 1); addRipple(this.x, this.z);
     if (this.flame) fxEmbers(this.flame.x, this.flame.y, this.flame.z, 10, .2);
   }
   makeGun() {

@@ -96,6 +96,29 @@ function upgradeTower(t, byPlayer) {
   if (!t || t.lvl >= 2 || t.state !== 'active' || G.phase !== 'play') return false; const c = priceOf(t.def, t.lvl + 1); if (G.gold < c) return false;
   G.gold -= c; UI.goldShown = Math.min(UI.goldShown, G.gold); t.upgrade(); t.spent += c; t.lastPaid = c; UI.ping(t.x, t.y, t.z, byPlayer); return true;
 }
+const RIPPLE = { amp: .3, speed: 9, dur: .4, reach: 9 }, RIP = [];
+let _ripOn = false;
+function addRipple(x, z) { RIP.push({ x, z, t: 0 }); }
+function nearestTile(x, z) { let best = null, bd = 1e9; for (const p of G.B.pieces) if (p.kind === 'chunk') { const d = dist2(p.cx, p.cz, x, z); if (d < bd) { bd = d; best = p; } } return best; }
+function updateRipples(dt) {
+  if (!RIP.length && !_ripOn) return;
+  const B = G.B, { amp, speed, dur, reach } = RIPPLE;
+  for (let i = RIP.length - 1; i >= 0; i--) { RIP[i].t += dt; if (RIP[i].t > reach / speed + dur) swapRemove(RIP, i); }
+  for (const p of B.pieces) {
+    if (p.kind !== 'chunk') continue;
+    let h = 0;
+    for (const r of RIP) { const d = Math.hypot(p.cx - r.x, p.cz - r.z), u = r.t - d / speed; if (d < reach && u > 0 && u < dur) h += amp * (1 - d / reach) * Math.sin(PI * u / dur); }
+    p.lift = h; p.mesh.position.y = p.cy + h;
+  }
+  for (const t of G.towers) {
+    if (!t.tile) t.tile = nearestTile(t.x, t.z);
+    const dy = t.tile.lift - (t.lift || 0); t.lift = t.tile.lift; t.y += dy; t.group.position.y = t.y; t.em.y += dy;
+    if (t.flame) t.flame.y += dy; if (t.flame2) t.flame2.y += dy;
+  }
+  for (const p of B.pads) { if (!p.tile) p.tile = nearestTile(p.x, p.z); p.lift = p.tile.lift; }
+  _ripOn = RIP.length > 0;
+}
+function clearRipples() { RIP.length = 0; updateRipples(0); }
 const SELL_BACK = .25;
 // work not yet started (placed while paused) is refunded in full
 function sellValue(t) { const last = t.lastPaid, rate = perk('charter') ? .4 : SELL_BACK; return t.state !== 'active' && t.bt === 0 ? Math.round((t.spent - last) * rate + last) : Math.round(t.spent * rate); }
@@ -173,7 +196,7 @@ function setPhase(p) {
   if (p === 'shopOut') leaveShop();
 }
 function startCrumble() {
-  const B = G.B;
+  const B = G.B; clearRipples();
   for (const m of G.mons) if (!m.dead) { shatter(e => rigMonster(e), m, [0, 1, 0], { spread: 1.2, life: 1 }); removeMonster(m); }
   for (const f of G.men) if (!f.dead) { f.weapon = KIT.item.blade; shatter(e => rigHuman(KIT.foot, SPEC.foot, e), f, [0, 1, 0], { spread: 1, life: 1 }); f.dead = f.gone = true; f.alive = false; if (f.flame) removeFlame(f.flame); }
   G.mons.length = 0; G.men.length = 0; G.arrows.length = 0; G.spears.length = 0; G.shells.length = 0; G.stuck.length = 0;
