@@ -23,43 +23,43 @@
 
 Fast flaming arrows that hit ground and air monsters. Its range is now longer than the bombard's.
 
-![Archer tower](media/towers/archer.webp?v=3)
+![Archer tower](media/towers/archer.webp?v=5)
 
 ### Bombard
 
 Slow shells that burst and hurt everything nearby. Ground only, and it can't hit monsters right beside it.
 
-![Bombard](media/towers/bombard.webp?v=4)
+![Bombard](media/towers/bombard.webp?v=5)
 
 ### Storm spire
 
 Chain lightning that jumps between monsters and slows them. Hits flyers. Needs a blueprint.
 
-![Storm spire](media/towers/spire.webp?v=3)
+![Storm spire](media/towers/spire.webp?v=5)
 
 ### Guard post
 
 Footmen who block the road and fight monsters hand to hand.
 
-![Guard post](media/towers/guard.webp?v=3)
+![Guard post](media/towers/guard.webp?v=5)
 
 ### Flame thrower (new)
 
 Sprays fire in a cone at ground and air monsters. Anything caught burns for 5 seconds. Needs a blueprint.
 
-![Flame thrower](media/towers/flame.webp?v=3)
+![Flame thrower](media/towers/flame.webp?v=5)
 
 ### Ice tower (new)
 
 Sprays frost that slows monsters by 30% to 60% for 5 seconds. Bosses feel less of it. Needs a blueprint.
 
-![Ice tower](media/towers/ice.webp?v=3)
+![Ice tower](media/towers/ice.webp?v=5)
 
 ### Ballista (new)
 
 Giant bolts that pierce 2 to 4 monsters, ignore armor and knock them back. Aims for bosses first. Needs a blueprint.
 
-![Ballista](media/towers/ballista.webp?v=3)
+![Ballista](media/towers/ballista.webp?v=5)
 
 ## The merchant
 
@@ -69,7 +69,7 @@ After each boss, a merchant's camp rises between levels. It sells:
 - **Blueprints** for the locked towers. Each one costs more than the last.
 
 <p align="center">
-  <img src="media/merchant.webp?v=4" alt="The merchant's camp" width="712">
+  <img src="media/merchant.webp?v=5" alt="The merchant's camp" width="712">
 </p>
 
 ## Smaller changes

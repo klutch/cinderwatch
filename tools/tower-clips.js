@@ -70,9 +70,9 @@ fr[0].save(out, save_all=True, append_images=fr[1:], duration=[ms] * (len(fr) - 
     if (!await record(kind, FRAMES, step, { x: p.x - SIZE / 2, y: p.y - SIZE / 2, width: SIZE, height: SIZE }, path.join(OUT, kind + '.webp'), 0, 1)) break;
   }
   if (only.includes('merchant')) {
-    const v = await ev(`(() => { const c = __cw, G = c.G; c.lock = null; c.UI.setManual(true); G.unlocked.clear(); for (const k of ['archer', 'bombard', 'guard']) G.unlocked.add(k); G.lives = G.maxLives; c.setPhase('clear');
+    const v = await ev(`(() => { const c = __cw, G = c.G; c.lock = null; c.UI.setManual(true); G.unlocked.clear(); for (const k of ['archer', 'bombard', 'guard']) G.unlocked.add(k); G.lives = G.maxLives; G.slain = 60; c.setPhase('clear');
       for (let n = 0; n < 60 * 40 && !(G.phase === 'shop' && G.shop && G.shop.ready); n++) c.tick(1 / 60, false);
-      G.paused = false; const d = c.R.dpr || 1; return { w: c.R.dw / d, h: c.R.dh / d }; })()`);
+      G.paused = false; G.gold = c.UI.goldShown = 640; const d = c.R.dpr || 1; return { w: c.R.dw / d, h: c.R.dh / d }; })()`);
     const step = `(() => { const c = __cw; c.UI.logs.length = 0; c.tick(${.5 / FPS}, false); c.tick(${.5 / FPS}, true); })()`;
     await record('merchant', SHOP_FRAMES, step, { x: 0, y: 0, width: v.w, height: v.h }, path.join(MEDIA, 'merchant.webp'), SHOP_HOLD, .5);
   }

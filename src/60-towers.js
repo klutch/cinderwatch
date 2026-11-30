@@ -262,6 +262,7 @@ function aimPoint(m, dt, out) {
   pathAt(B, s2, out); out.x += -out.tz * m.lat; out.z += out.tx * m.lat; out.y += m.hitH; return out;
 }
 
+const SPRAY_STRETCH = 1.2;
 const _tv = new THREE.Vector3(), _tq = new THREE.Quaternion(), _tm = new THREE.Matrix4(), _tz = new THREE.Vector3(0, 0, 1), _ts = new THREE.Vector3(1, 1, 1), _ap = { x: 0, y: 0, z: 0, tx: 0, tz: 0 };
 
 class Tower {
@@ -514,8 +515,9 @@ class Tower {
     for (const p of this.puffs) {
       if (p.t >= p.life) continue; p.t += dt; p.vx *= dr; p.vy = p.vy * dr + (ice ? -.4 : 1.6) * dt; p.vz *= dr; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       const u = Math.min(1, p.t / p.life), w = p.s + u * (ice ? 1.5 : 1.3);
-      if (ice) { FX.alpha.push(p.x, p.y, p.z, w, w, p.seed, 0, .8, .9, 1.0, .6 * (1 - u) * Math.min(1, u * 6), 0, p.seed, u, 0); FX.add.push(p.x, p.y, p.z, w * .8, w * .8, 0, 0, .25, .5, 1.1, .3 * (1 - u), 2, 0, 0, 0); }
-      else FX.add.push(p.x, p.y, p.z, w, w, p.seed, 0, 2.2, 1.8, 1.4, 1, 3, p.seed, u, 0);
+      const vr = p.vx * _cr.x + p.vz * _cr.z, vu = p.vx * _cu.x + p.vy * _cu.y + p.vz * _cu.z, sl = Math.hypot(vr, vu) * dt * G.speed * SPRAY_STRETCH, rot = sl > .02 ? Math.atan2(-vr, vu) : p.seed, h = w + sl;
+      if (ice) { FX.alpha.push(p.x, p.y, p.z, w, h, rot, 0, .8, .9, 1.0, .6 * (1 - u) * Math.min(1, u * 6), 0, p.seed, u, 0); FX.add.push(p.x, p.y, p.z, w * .8, h * .8, rot, 0, .25, .5, 1.1, .3 * (1 - u), 2, 0, 0, 0); }
+      else FX.add.push(p.x, p.y, p.z, w, h, rot, 0, 2.2, 1.8, 1.4, 1, 3, p.seed, u, 0);
     }
     if (k > .5 && this.cool <= 0) {
       this.cool = d.rate; const r2 = R * R, cc = Math.cos(d.cone);
