@@ -64,10 +64,14 @@ function camZoomTo(z, px, py, rate) { CAM.za = { to: clamp(z, camZoomMin(), 3), 
 function camZoomNow() { return CAM.za ? CAM.za.to : CAM.man ? CAM.mzoom : CAM.zoom; }
 function camZoomBy(f) { camZoomTo(camZoomNow() * f); }
 
+// listener hangs above the middle of the view, higher when zoomed out
+const SND = { height: .45, falloff: 1.4, refView: 40, zoomPow: 1.1, zoomMin: .3, zoomMax: 1.4, zoomMuffle: .5 };
 function sfx(name, x, z, gain = 1, p = 0) {
   if (!AU.ready) return;
-  const dx = x - CAM.x, dz = z - CAM.z, u = dx * Math.cos(CAM.yaw) - dz * Math.sin(CAM.yaw);
-  AU.play(name, clamp(u / ((R.viewW || 40) * .5), -1, 1) * .75, gain * clamp(1.12 - Math.hypot(dx, dz) / 46, .4, 1) * (.72 + .28 * CAM.zoom), p);
+  if (name.charCodeAt(0) === 117 && name.charCodeAt(1) === 105) { AU.play(name, 0, gain, p, 0); return; }
+  const vw = R.viewW || 40, h = vw * SND.height, dx = x - CAM.x, dz = z - CAM.z, d = Math.hypot(dx, dz), u = dx * Math.cos(CAM.yaw) - dz * Math.sin(CAM.yaw);
+  const near = Math.pow(h / Math.hypot(h, d), SND.falloff), zk = clamp(Math.pow(SND.refView / vw, SND.zoomPow), SND.zoomMin, SND.zoomMax), far = Math.max(sat((d - vw * .5) / vw), sat((vw - SND.refView) / (SND.refView * 2)) * SND.zoomMuffle);
+  AU.play(name, clamp(u / (vw * .5), -1, 1) * .75, gain * near * zk, p, far);
 }
 
 const _mm = new THREE.Matrix4(), _mq = new THREE.Quaternion(), _mv = new THREE.Vector3(), _ms = new THREE.Vector3(1, 1, 1), _torch = [];

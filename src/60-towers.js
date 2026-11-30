@@ -9,7 +9,7 @@ const TOWER = {
   spire: { name: 'Storm spire', short: 'Spire', icon: 'spire', cost: [110, 120, 180], range: [5.5, 6.0, 6.5], dmg: [17, 25, 35], jumps: [3, 4, 6], rate: [2.3, 2.1, 1.9], slow: [.36, .42, .48], slowT: [1.3, 1.5, 1.7], air: true, ground: true, light: [16, 20, 26], desc: ['Chain lightning that slows.', 'Can hit flyers.'] },
   guard: { name: 'Guard post', short: 'Guards', icon: 'guard', cost: [80, 90, 150], range: [3.4, 3.7, 4.0], n: [2, 3, 3], hp: [62, 90, 135], dmg: [7, 10, 15], rate: [7, 6, 5], air: false, ground: true, light: [55, 70, 90], desc: ['Footmen who block', 'and duel on the road.'] },
   // dmg and burn are per second; cone is the half-angle of the spray
-  flame: { name: 'Flame thrower', short: 'Flamer', icon: 'flamer', cost: [100, 110, 170], range: [4.4, 4.7, 5.0], dmg: [7, 10, 15], burn: [3, 4.5, 6.5], burnT: 5, cone: .5, rate: .25, air: true, ground: true, light: [60, 75, 95], desc: ['Sprays fire at anything near.', 'Burns for 5 seconds.'] },
+  flame: { name: 'Flame thrower', short: 'Flamer', icon: 'flamer', cost: [100, 110, 170], range: [4.4, 4.7, 5.0], dmg: [3.5, 5, 7.5], burn: [1.5, 2.25, 3.25], burnT: 5, cone: .5, rate: .25, air: true, ground: true, light: [60, 75, 95], desc: ['Sprays fire at anything near.', 'Burns for 5 seconds.'] },
   // slow is the fraction of speed taken away
   ice: { name: 'Ice tower', short: 'Ice', icon: 'ice', cost: [100, 110, 170], range: [4.4, 4.7, 5.0], dmg: [3.5, 5, 7.5], slow: [.3, .45, .6], slowT: 5, cone: .5, rate: .25, air: true, ground: true, light: [40, 50, 65], desc: ['Sprays frost that slows', 'monsters for 5 seconds.'] },
   // knock is how far a skeleton-weight monster is pushed back

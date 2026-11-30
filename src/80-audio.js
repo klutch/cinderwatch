@@ -68,9 +68,10 @@ const AU = (function () {
     return end;
   }
 
-  function voice(pan, gain, send, bus) {
+  function voice(pan, gain, send, bus, far) {
     const out = gn(null, gain);
-    const tail = panNode(pan, bus || nSfx); out.connect(tail);
+    const tail = panNode(pan, bus || nSfx);
+    if (far > .02) { const lp = flt(tail, 'lowpass', 900 * Math.pow(20, 1 - far), .5); out.connect(lp); } else out.connect(tail);
     let wet = null;
     if (send > 0) { wet = gn(nRevIn, send); tail.connect(wet); }
     return { out: out, tail: tail, wet: wet, last: null, lastT: 0 };
@@ -447,7 +448,8 @@ const AU = (function () {
   };
   const CAP = [16, 22, 28, 34];
 
-  function play(name, pan, gain, p) {
+  const dens = {};
+  function play(name, pan, gain, p, far) {
     if (!api.ready) return;
     const df = DEF[name];
     if (!df) return;
@@ -458,9 +460,12 @@ const AU = (function () {
     let c = 0;
     for (let i = ends.length - 1; i >= 0; i--) { if (ends[i] <= now) { ends[i] = ends[ends.length - 1]; ends.pop(); } else c++; }
     if (c >= CAP[df[3]]) return;
+    const prev = last[name] === undefined ? -9 : last[name];
+    dens[name] = (dens[name] || 0) * Math.exp(-(now - prev) / 0.35) + 1;
     last[name] = now;
+    const crowd = 1 / (Math.sqrt(dens[name]) * (1 + c * 0.025));
     const t = now + 0.006 + rnd() * 0.014;
-    const v = voice(+pan || 0, cl(g, 0, 1.5) * df[5], df[2], nSfx);
+    const v = voice(+pan || 0, cl(g * crowd, 0, 1.5) * df[5], df[2], nSfx, +far || 0);
     V = v;
     try { df[0](v.out, t, cl(+p || 0, 0, 1)); } catch (e) {}
     finishVoice(v);
