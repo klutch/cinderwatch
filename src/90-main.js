@@ -161,6 +161,7 @@ function frame(now) {
   const raw = (now - _last) / 1000, rdt = Math.min(.05, Math.max(.001, raw)); _last = now; R.frameDt = rdt;
   if (G.paused && G.t > 0 && (G.phase === 'play' || G.phase === 'defeat' || G.phase === 'clear')) stepPaused(rdt);
   else { step(rdt); for (let i = 1; i < G.speed && !G.paused; i++) step(rdt); }
+  updateTrace(rdt);
   audioStep(rdt);
   R.fade = Math.min(1, R.fade + rdt * 1.6);
   applyCamera(); renderFrame(); UI.draw();
@@ -199,7 +200,9 @@ function boot() {
     const culled = [];
     G.B.group.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
     for (const p of G.B.pieces) p.mesh.visible = true;
+    const tm = traceMesh(); tm.count = 1;
     applyCamera(); renderFrame();
+    tm.count = 0;
     for (const p of G.B.pieces) p.mesh.visible = false;
     for (const o of culled) o.frustumCulled = true;
   }

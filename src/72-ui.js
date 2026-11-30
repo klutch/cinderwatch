@@ -102,6 +102,7 @@ const UI = (() => {
       else if (k === ' ' || k === 'Enter') { if (G.phase === 'shop') doContinue(); else if (k === ' ') togglePause(); e.preventDefault(); }
       else if (k === 'q' || k === 'Q') { doScroll(); }
       else if (k === 'n' || k === 'N') { callWave(); }
+      else if (k === 't' || k === 'T') { if (G.phase === 'play') startTrace(); }
       else if (k === 'Escape') { U.closeMenu(); U.mon = null; }
       else if (k === 'u' || k === 'U') { const t = (U.menu && U.menu.tower) || (U.hover && U.hover.tower); if (t) { touchInput(); doUpgrade(t); } }
       else if (k === 'x' || k === 'X' || k === 'Delete' || k === 'Backspace') { const t = U.menu && U.menu.tower; if (t) { touchInput(); if (U.menu.sellArm) doSell(t); else { U.menu.sellArm = true; sfx('uiHover', t.x, t.z, .8); } } }

@@ -44,6 +44,7 @@ The game opens paused, with you in command, and pauses again at the start of eac
 | `U` | Upgrade the hovered or selected tower |
 | `X` | Sell the selected tower (press twice, or click Sell twice, to confirm) |
 | `N` | Call the next wave early |
+| `T` | Show the monsters' path from the cave to the beacon |
 | `C`, or click the commander plate | Hand command back to the AI, or take it |
 | `M` | Mute (remembered for next time) |
 | `Space` or `P` | Pause; you can still look around and build |
