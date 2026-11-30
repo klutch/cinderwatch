@@ -38,11 +38,14 @@ const ITEM_NOTE = { gem: 'Lasts until you lose', bottle: 'Next level only', scro
 const ITEM_LABEL = { gem: 'Lasting', bottle: 'Next level', scroll: 'One use' };
 const ITEM_COL = { gem: 0x3f78c0, bottle: 0x3f9a58, scroll: 0xc08a36 };
 const SLOT_GLOW = [[1.6, .4, .3], [1.5, 1.2, .7], [.5, .9, 1.7]];
-Object.assign(G, { perks: new Set(), boost: null, scroll: null, bountyT: 0 });
+const BASIC_TOWERS = ['archer', 'bombard', 'guard'];
+const BLUEPRINT_PRICE = [150, 250, 400, 600];
+Object.assign(G, { perks: new Set(), boost: null, scroll: null, bountyT: 0, unlocked: new Set(BASIC_TOWERS) });
+function blueprintPrice() { return BLUEPRINT_PRICE[Math.min(BLUEPRINT_PRICE.length - 1, G.unlocked.size - BASIC_TOWERS.length)]; }
 function perk(k) { return G.perks.has(k); }
 function itemByKey(k) { for (const type in ITEMS) for (const it of ITEMS[type]) if (it.key === k) return it; return null; }
 function itemPrice(it) { return Math.round(it.base * (1 + .3 * Math.max(0, G.level - 1)) / 5) * 5; }
-function resetRun() { G.perks.clear(); G.maxLives = 20; G.boost = null; G.scroll = null; G.bountyT = 0; }
+function resetRun() { G.unlocked.clear(); for (const k of BASIC_TOWERS) G.unlocked.add(k); G.perks.clear(); G.maxLives = 20; G.boost = null; G.scroll = null; G.bountyT = 0; }
 function shopW(lx, lz) { const c = Math.cos(SHOP.ry), s = Math.sin(SHOP.ry); _shv.x = lx * c + lz * s; _shv.z = -lx * s + lz * c; return _shv; }
 
 function buildShop(bio, seed) {
@@ -137,7 +140,7 @@ function buildShop(bio, seed) {
   });
   const mp = toWorld(stall, 0, .22, -.1);
   shop.merchant = { x: mp[0], y: mp[1], z: mp[2], y0: mp[1], yaw: SHOP.ry, scale: 1.1, ph: 0, mv: 0, atk: -1, hood: true, robe: true, tint: [1, .86, .72], cast: 0, flash: 0, flinch: 0 };
-  shop.cards = []; shop.sel = -1; shop.hot = -1; shop.bought = -1; shop.dealT = 0; shop.aiT = 0;
+  shop.cards = []; shop.selBp = null; shop.hotBp = null; shop.sel = -1; shop.hot = -1; shop.bought = -1; shop.dealT = 0; shop.aiT = 0;
   ITEM_KINDS.forEach((type, i) => {
     const pool = ITEMS[type].filter(it => type !== 'gem' || !perk(it.key)), it = pool[Math.floor(rnd() * pool.length)];
     if (!it) return;
@@ -165,7 +168,25 @@ function cardRect(c) {
   const r = c.rect; r.x = Math.round(x0); r.y = Math.round(y0); r.w = Math.round(x1 - x0); r.h = Math.round(y1 - y0); return r;
 }
 function cardOpen(S, i) { const c = S.cards[i]; return c && c.flip < .3 && c.show > .9 && S.bought < 0 && !S.leaving; }
-function selectCard(i) { const S = G.shop; if (!S || !cardOpen(S, i)) return; S.sel = S.sel === i ? -1 : i; sfx('uiHover', CAM.x, CAM.z, .8); }
+function selectCard(i) { const S = G.shop; if (!S || !cardOpen(S, i)) return; S.sel = S.sel === i ? -1 : i; S.selBp = null; sfx('uiHover', CAM.x, CAM.z, .8); }
+function selectBlueprint(kind) { const S = G.shop; if (!S || S.leaving || G.unlocked.has(kind)) return; S.selBp = S.selBp === kind ? null : kind; S.sel = -1; sfx('uiHover', CAM.x, CAM.z, .8); }
+function buyBlueprint(kind) {
+  const S = G.shop; if (!S || G.phase !== 'shop' || S.leaving || !kind || G.unlocked.has(kind)) return false;
+  const p = blueprintPrice(); if (G.gold < p) return false;
+  G.gold -= p; UI.goldShown = Math.min(UI.goldShown, G.gold); G.unlocked.add(kind); S.selBp = null;
+  sfx('coin', CAM.x, CAM.z, 1); sfx('buildDone', CAM.x, CAM.z, .8); S.merchant.cast = 1; UI.banner(TOWER[kind].name + ' unlocked', 2.4, false);
+  return true;
+}
+function aiPickBlueprint() {
+  let air = 0, armor = 0, swarm = 0; for (const ty in G.leakTypes) { const c = MON[ty].cat, n = G.leakTypes[ty]; if (c === 'air') air += n; else if (c === 'armor') armor += n; else if (c === 'swarm') swarm += n; }
+  let best = null, bs = 0;
+  for (const k of TOWER_KINDS) {
+    if (G.unlocked.has(k)) continue;
+    const sc = k === 'spire' ? 1.1 + air * 2 : k === 'flame' ? 1 + swarm * 2 : k === 'ballista' ? 1 + armor * 2 : k === 'ice' ? .9 + G.leaks * .1 : 0;
+    if (sc > bs) { bs = sc; best = k; }
+  }
+  return best;
+}
 function buyCard(i) {
   const S = G.shop; if (!S || G.phase !== 'shop' || !cardOpen(S, i)) return false;
   const c = S.cards[i]; if (G.gold < c.price) return false;

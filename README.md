@@ -10,7 +10,7 @@ A handful of firelit towers hold the great beacon of a ruined keep against endle
 
 ## What is in it
 
-- **Seven towers, three levels each**, raised piece by piece inside scaffolding: archer tower, bombard, storm spire, guard post, flame thrower, ice tower and ballista. The flame thrower sets monsters on fire, and they burn for 5 seconds. The ice tower freezes them, slowing them for 5 seconds. The ballista fires giant bolts that pierce several monsters and knock them back, and it aims for bosses first.
+- **Seven towers, three levels each**, raised piece by piece inside scaffolding: archer tower, bombard, storm spire, guard post, flame thrower, ice tower and ballista. A run starts with the archer tower, bombard and guard post; the rest are unlocked by buying their blueprints from the merchant, and each blueprint costs more than the last. The flame thrower sets monsters on fire, and they burn for 5 seconds. The ice tower freezes them, slowing them for 5 seconds. The ballista fires giant bolts that pierce several monsters and knock them back, and it aims for bosses first.
 - **Twenty kinds of monster**, each with its own model and trick. Skeletons, giant rats, slimes that split, shield-bearing knights and bats are joined by:
   - ghouls that run faster as they are hurt, dire wolves, and cave spiders and scarabs that slip past the guards
   - sappers whose powder keg blows up friend and foe, and wraiths that arrows and swords pass through while they fade

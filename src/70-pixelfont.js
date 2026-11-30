@@ -376,6 +376,16 @@ const PX = (() => {
       '.SSssss......',
       'kkkkkkkk.....',
     ],
+    lock: [
+      '..sss..',
+      '.s...s.',
+      '.s...s.',
+      'GGGGGGG',
+      'GggkggG',
+      'GggkggG',
+      'GgggggG',
+      'GGGGGGG',
+    ],
     potion: [
       '...www...',
       '...WWW...',

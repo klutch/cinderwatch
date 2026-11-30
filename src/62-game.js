@@ -88,7 +88,7 @@ function padCoverage(pad, range, air) {
 function costMul() { return (perk('guild') ? .9 : 1) * (G.boost === 'timber' ? .7 : 1); }
 function priceOf(def, lvl) { return Math.round(def.cost[lvl] * costMul()); }
 function buildTower(pad, kind, byPlayer) {
-  const def = TOWER[kind], c = priceOf(def, 0); if (pad.tower || G.gold < c || G.phase !== 'play') return null;
+  const def = TOWER[kind], c = priceOf(def, 0); if (pad.tower || G.gold < c || G.phase !== 'play' || !G.unlocked.has(kind)) return null;
   G.gold -= c; UI.goldShown = Math.min(UI.goldShown, G.gold);
   const t = new Tower(pad, kind, G.B.pads.indexOf(pad)); t.spent = t.lastPaid = c; G.towers.push(t); UI.ping(pad.x, pad.y, pad.z, byPlayer); return t;
 }
@@ -124,6 +124,7 @@ function aiThink(dt) {
   const gatePress = sat(G.leaks / 8);
   const opts = [];
   for (const kind of TOWER_KINDS) {
+    if (!G.unlocked.has(kind)) continue;
     const def = TOWER[kind];
     let need = ideal[kind] * (N + 1.6) - cnt[kind] + .35;
     if (kind === 'archer') need += air * .2 + (N === 0 ? 1 : 0); if (kind === 'spire') need += air * .12 + armor * .1; if (kind === 'bombard') need += armor * .08 + swarm * .06 + (N >= 2 && cnt.bombard === 0 ? .5 : 0); if (kind === 'guard') need += swarm * .04 + (N >= 1 && cnt.guard === 0 ? .9 : 0); if (kind === 'flame') need += swarm * .07 + (N >= 3 && cnt.flame === 0 ? .6 : 0); if (kind === 'ice') need += air * .05 + gatePress * .4 + (N >= 4 && cnt.ice === 0 ? .5 : 0); if (kind === 'ballista') need += armor * .1 + (N >= 4 && cnt.ballista === 0 ? .5 : 0);
@@ -254,6 +255,7 @@ function updatePhase(dt) {
     if (S.lit && t > S.igniteAt + .8) S.ready = true;
     if (S.ready && !UI.playerActive()) {
       S.aiT += dt;
+      if (S.aiT > 2.5 && !S.aiBp) { S.aiBp = true; const k = aiPickBlueprint(); if (k && G.gold - blueprintPrice() >= 150) buyBlueprint(k); }
       if (S.aiT > 3 && !S.aiDone) { S.aiDone = true; if (S.bought < 0 && S.sel < 0) S.sel = aiPickCard(S); }
       if (S.aiT > 4.2 && S.sel >= 0 && S.bought < 0) buyCard(S.sel);
       S.auto -= dt; if (S.auto <= 0) continueShop();

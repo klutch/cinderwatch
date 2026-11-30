@@ -1,7 +1,7 @@
 
 const UI = (() => {
   const U = {
-    ctx: null, s: 3, insetTop: 0, goldShown: 0, hurt: 0, coins: [], msg: null, hover: null, menu: null, armed: null, idle: 99, mx: -1, my: -1, inside: false,
+    ctx: null, s: 3, bpFn: {}, insetTop: 0, goldShown: 0, hurt: 0, coins: [], msg: null, hover: null, menu: null, armed: null, idle: 99, mx: -1, my: -1, inside: false,
     btns: [], hotBtn: null, press: null, gp: { sel: -1, t: 0, prev: [] , active: false }, goldBump: 0, deny: 0, hintT: 0, titleT: 0, rangeMesh: null, padMesh: null, soundRect: null, cmdRect: null, manual: true, moved: 99, focus: 0, slainBump: 0, lastSlain: 0,
     touch: false, ptrs: new Map(), gest: null, lastTap: { t: -9, x: 0, y: 0 }, waveRect: null, followRect: null, menuRect: null, wake: null, panning: false,
     hud: [], tips: [], tip: null, mon: null, monHover: null, monMesh: null, monCard: {}, monRect: null, keys: new Set(), sndArmed: false, vvT: 0, vvN: 0,
@@ -97,6 +97,7 @@ const UI = (() => {
       const k = e.key;
       if (G.phase === 'shop' && k >= '1' && k <= '3') { selectCard(+k - 1); e.preventDefault(); }
       else if (k >= '1' && k <= '' + TOWER_KINDS.length) { pickKind(TOWER_KINDS[+k - 1]); e.preventDefault(); }
+      else if (k === 'Enter' && G.phase === 'shop' && G.shop && G.shop.selBp) { doBuyBp(); e.preventDefault(); }
       else if (k === 'Enter' && G.phase === 'shop' && G.shop && G.shop.sel >= 0) { doBuy(); e.preventDefault(); }
       else if (k === ' ' || k === 'Enter') { if (G.phase === 'shop') doContinue(); else if (k === ' ') togglePause(); e.preventDefault(); }
       else if (k === 'q' || k === 'Q') { doScroll(); }
@@ -115,10 +116,12 @@ const UI = (() => {
     });
   }
   const PAN = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1], KeyA: [1, 0], KeyD: [-1, 0], KeyW: [0, 1], KeyS: [0, -1] };
+  function doBuyBp() { const S = G.shop; if (S && buyBlueprint(S.selBp)) buzz(12); else sfx('uiDeny', CAM.x, CAM.z, .5); }
   function doBuy() { const S = G.shop; if (S && buyCard(S.sel)) buzz(12); else sfx('uiDeny', CAM.x, CAM.z, .5); }
   function doScroll() { if (useScroll()) buzz(12); else sfx('uiDeny', CAM.x, CAM.z, .5); }
   function doContinue() { if (continueShop()) { sfx('uiClick', CAM.x, CAM.z, .8); buzz(10); } }
-  const DBG = [['Quick win', () => G.phase === 'play', quickWin], ['Add gold', () => true, openGold]];
+  const DBG = [['Quick win', () => G.phase === 'play', quickWin], ['Add gold', () => true, openGold], ['Unlock all', () => G.unlocked.size < TOWER_KINDS.length, unlockAll]];
+  function unlockAll() { U.dbg = false; for (const k of TOWER_KINDS) G.unlocked.add(k); sfx('uiClick', CAM.x, CAM.z, .8); }
   function quickWin() {
     U.dbg = false; if (G.phase !== 'play') return;
     for (const m of G.mons) removeMonster(m); G.mons.length = 0; G.queue.length = 0; G.spawning = false; G.bossWave = false; G.paused = false;
@@ -174,7 +177,7 @@ const UI = (() => {
   function doUpgrade(t) { if (upgradeTower(t, true)) { sfx('uiClick', t.x, t.z, .8); buzz(12); U.menu = null; return true; } deny(); return false; }
   function doSell(t) { if (sellTower(t)) { U.menu = null; return true; } return false; }
   function pickKind(kind) {
-    touchInput();
+    touchInput(); if (!G.unlocked.has(kind)) { deny(); return; }
     if (U.menu && U.menu.pad && !U.menu.pad.tower) { doBuild(U.menu.pad, kind); return; }
     if (U.hover && !U.hover.tower) { doBuild(U.hover.pad, kind); return; }
     if (U.gp.active && U.gp.sel >= 0 && !G.B.pads[U.gp.sel].tower) { doBuild(G.B.pads[U.gp.sel], kind); return; }
@@ -422,20 +425,42 @@ const UI = (() => {
         if (!mine) PX.icon(c, 'coin', px0, py0, k2, 1); PX.text(c, pr, px0 + (mine ? 0 : 10 * k2), py0, k2, mine || ok ? '#6a400c' : '#b02818');
         if (S.bought < 0) { const hot = over(r.x, r.y, r.w, r.h); if (hot) { S.hot = i; U.hudHot = true; } U.hud.push({ id: 'card' + i, x: r.x, y: r.y, w: r.w, h: r.h, hot, fn: cd.fn, hud: true }); }
       }
-      const f = S.bought >= 0 ? -1 : S.sel >= 0 ? S.sel : tch ? -1 : S.hot;
-      if (f >= 0) {
-        const cd = S.cards[f], it = cd.item, ok = G.gold >= cd.price, sel = S.sel === f, bh = LH + pad * 2 - s;
-        const blbl = ok ? 'Buy for ' + cd.price : 'Need ' + cd.price + ' gold', hint = tch ? 'Tap the card to choose' : 'Click to choose (1-3)';
-        let w = Math.max(tw(it.name), tw(ITEM_NOTE[it.type]), tw(blbl), tw(hint)); for (const l of it.desc) w = Math.max(w, tw(l)); w += pad * 2;
-        const h = pad * 2 + LH * (2 + it.desc.length) + s + (sel ? bh + g3 : LH), x = Math.round(W / 2 - w / 2), y = yUp - h;
-        plate(x, y, w, h, { bd: sel ? COLR.bdHi : '#8a6a3a' }); text(it.name, x + pad, y + pad - s, COLR.amber); text(ITEM_NOTE[it.type], x + pad, y + pad - s + LH, COLR.dim);
-        it.desc.forEach((l, j) => text(l, x + pad, y + pad + LH * (2 + j), COLR.tx));
-        const yb = y + pad + LH * (2 + it.desc.length) + s;
+      S.hotBp = null;
+      let nb = 0; for (const kd of TOWER_KINDS) if (!G.unlocked.has(kd)) nb++;
+      if (nb && S.ready) {
+        const bw = 31 * s, bh = 33 * s, gp = 3 * s, rowW = nb * bw + (nb - 1) * gp, price = blueprintPrice(), ok = G.gold >= price, w = Math.max(rowW, tw('Blueprints')) + pad * 2, h = pad * 2 + LH + s + bh;
+        const side = W > H * 1.1, x = side ? 8 * s + iL : Math.round(W / 2 - w / 2), y = side ? Math.round(H * .3) : Math.round(R.hudTop + g3);
+        plate(x, y, w, h); text('Blueprints', x + w / 2, y + pad - s, COLR.amber, { align: 'c' });
+        let bx = x + Math.round((w - rowW) / 2); const by = y + pad + LH + s;
+        for (const kd of TOWER_KINDS) {
+          if (G.unlocked.has(kd)) continue;
+          const d = TOWER[kd], sb = S.selBp === kd, hot = over(bx, by, bw, bh), [iw, ih] = PX.iconSize(d.icon);
+          plate(bx, by, bw, bh, hot || sb ? { bd: COLR.bdHi, bg: COLR.bg2 } : {});
+          PX.icon(c, d.icon, bx + Math.round((bw - iw * s) / 2), by + 4 * s, s, 1);
+          const cw2 = 10 * s + tw('' + price), cx0 = bx + Math.round((bw - cw2) / 2);
+          PX.icon(c, 'coin', cx0, by + bh - LH - 2 * s, s, ok ? 1 : .5); text('' + price, cx0 + 10 * s, by + bh - LH - 2 * s, ok ? COLR.amber : COLR.red);
+          const fn = U.bpFn[kd] || (U.bpFn[kd] = () => selectBlueprint(kd));
+          U.hud.push({ id: 'bp' + kd, x: bx, y: by, w: bw, h: bh, hot, fn, hud: true }); if (hot) { U.hudHot = true; S.hotBp = kd; }
+          bx += bw + gp;
+        }
+      }
+      const f = S.bought >= 0 ? -1 : S.sel >= 0 ? S.sel : tch ? -1 : S.hot, bpF = S.selBp || (!tch && S.sel < 0 ? S.hotBp : null);
+      let pT = null, pN = '', pD = null, pP = 0, pSel = false, pBuy = null, pHint = '';
+      if (bpF) { const d = TOWER[bpF]; pT = d.name + ' blueprint'; pN = 'Unlocks it for this run'; pD = d.desc; pP = blueprintPrice(); pSel = S.selBp === bpF; pBuy = doBuyBp; pHint = tch ? 'Tap it to choose' : 'Click to choose'; }
+      else if (f >= 0) { const cd = S.cards[f], it = cd.item; pT = it.name; pN = ITEM_NOTE[it.type]; pD = it.desc; pP = cd.price; pSel = S.sel === f; pBuy = doBuy; pHint = tch ? 'Tap the card to choose' : 'Click to choose (1-3)'; }
+      if (pT) {
+        const ok = G.gold >= pP, sel = pSel, bh = LH + pad * 2 - s;
+        const blbl = ok ? 'Buy for ' + pP : 'Need ' + pP + ' gold', hint = pHint;
+        let w = Math.max(tw(pT), tw(pN), tw(blbl), tw(hint)); for (const l of pD) w = Math.max(w, tw(l)); w += pad * 2;
+        const h = pad * 2 + LH * (2 + pD.length) + s + (sel ? bh + g3 : LH), x = Math.round(W / 2 - w / 2), y = yUp - h;
+        plate(x, y, w, h, { bd: sel ? COLR.bdHi : '#8a6a3a' }); text(pT, x + pad, y + pad - s, COLR.amber); text(pN, x + pad, y + pad - s + LH, COLR.dim);
+        for (let j = 0; j < pD.length; j++) text(pD[j], x + pad, y + pad + LH * (2 + j), COLR.tx);
+        const yb = y + pad + LH * (2 + pD.length) + s;
         if (sel) {
           const hot = ok && over(x + pad, yb, w - pad * 2, bh), down = U.press === 'buy';
           plate(x + pad, yb + (down ? s : 0), w - pad * 2, bh, hot || down ? { bd: COLR.bdHi, bg: COLR.bg2 } : ok ? { bd: '#8a6a3a' } : {});
           PX.icon(c, 'coin', x + pad * 2, yb + Math.round((bh - 8 * s) / 2) + (down ? s : 0), s, ok ? 1 : .5); text(blbl, x + pad * 2 + 10 * s, yb + pad - s + (down ? s : 0), ok ? COLR.tx : COLR.red);
-          U.hud.push({ id: 'buy', x: x + pad, y: yb, w: w - pad * 2, h: bh, hot, fn: doBuy, hud: true }); if (hot) U.hudHot = true;
+          U.hud.push({ id: 'buy', x: x + pad, y: yb, w: w - pad * 2, h: bh, hot, fn: pBuy, hud: true }); if (hot) U.hudHot = true;
         } else text(hint, x + pad, yb, COLR.dim);
         yUp = y - g3;
       } else {
@@ -500,24 +525,26 @@ const UI = (() => {
       if (!m.tower) {
         const bwid = 31 * s, bh = 35 * s, gapb = 3 * s, nk = TOWER_KINDS.length, rw = n => n * bwid + (n - 1) * gapb, cols = rw(nk) + mp * 2 + 8 * s + iL <= Wr ? nk : Math.ceil(nk / 2), rows = Math.ceil(nk / cols), rowW = rw(cols), gridH = rows * bh + (rows - 1) * gapb;
         let lit = null; const fk = U.gp.active ? TOWER_KINDS[m.focus % nk] : null;
-        const lines = k => k ? [TOWER[k].name].concat(TOWER[k].desc) : tch ? ['Choose a tower', 'Tap one to see what it does,', 'then tap it again to build.'] : ['Choose a tower', 'Hover or press 1 to ' + nk, 'to see what each does.'];
+        const lines = k => k ? [TOWER[k].name].concat(G.unlocked.has(k) ? TOWER[k].desc : ['Buy its blueprint', 'from the merchant.']) : tch ? ['Choose a tower', 'Tap one to see what it does,', 'then tap it again to build.'] : ['Choose a tower', 'Hover or press 1 to ' + nk, 'to see what each does.'];
         let textW = tw('Tap again to build'); for (const k of [null].concat(TOWER_KINDS)) for (const l of lines(k)) textW = Math.max(textW, tw(l));
         const wP = Math.max(rowW, textW) + mp * 2, hP = mp * 2 + LH + 3 * s + gridH + 4 * s + LH * 3 + 2 * s + (tch ? LH + s : 0), [px, py] = place(wP, hP);
         U.menuRect = { x: px, y: py, w: wP, h: hP };
         plate(px, py, wP, hP); text('Build here', px + mp, py + mp - s, COLR.amber);
         const bx0 = px + Math.round((wP - rowW) / 2), by0 = py + mp + LH + 3 * s;
         TOWER_KINDS.forEach((kind, i) => {
-          const d = TOWER[kind], can = G.gold >= priceOf(d, 0), bx = bx0 + (i % cols) * (bwid + gapb), by = by0 + Math.floor(i / cols) * (bh + gapb);
+          const d = TOWER[kind], lock = !G.unlocked.has(kind), can = !lock && G.gold >= priceOf(d, 0), bx = bx0 + (i % cols) * (bwid + gapb), by = by0 + Math.floor(i / cols) * (bh + gapb);
           const r = button(bx, by, bwid, bh, 'b' + kind, can, () => { if (U.touch && m.sel !== kind) { m.sel = kind; sfx('uiHover', m.pad.x, m.pad.z, .8); } else doBuild(m.pad, kind); }, kind, m.sel === kind);
-          const [iw, ih] = PX.iconSize(d.icon); PX.icon(c, d.icon, bx + Math.round((bwid - iw * s) / 2), by + 6 * s + r.dy, s, can ? 1 : .45);
+          const [iw, ih] = PX.iconSize(d.icon); PX.icon(c, d.icon, bx + Math.round((bwid - iw * s) / 2), by + 6 * s + r.dy, s, lock ? .25 : can ? 1 : .45);
           if (!tch) text('' + (i + 1), bx + 3 * s, by + 2 * s + r.dy, COLR.dim);
           const cw2 = 8 * s + 2 * s + tw('' + priceOf(d, 0)), cx0 = bx + Math.round((bwid - cw2) / 2);
-          PX.icon(c, 'coin', cx0, by + bh - LH - 3 * s + r.dy, s, can ? 1 : .5); text('' + priceOf(d, 0), cx0 + 10 * s, by + bh - LH - 3 * s + r.dy, can ? COLR.amber : COLR.red);
+          if (lock) { const [lw, lh] = PX.iconSize('lock'); PX.icon(c, 'lock', bx + Math.round((bwid - lw * s) / 2), by + bh - lh * s - 3 * s + r.dy, s, .8); }
+          else { PX.icon(c, 'coin', cx0, by + bh - LH - 3 * s + r.dy, s, can ? 1 : .5); text('' + priceOf(d, 0), cx0 + 10 * s, by + bh - LH - 3 * s + r.dy, can ? COLR.amber : COLR.red); }
           if (r.lit) lit = kind;
         });
         const ls = lines(lit || fk), ty = by0 + gridH + 4 * s;
         text(ls[0], px + mp, ty, lit || fk ? COLR.tx : COLR.dim); text(ls[1], px + mp, ty + LH + s, COLR.dim); if (ls[2]) text(ls[2], px + mp, ty + LH * 2 + s, COLR.dim);
-        if (tch && m.sel) { const can = G.gold >= priceOf(TOWER[m.sel], 0); text(can ? 'Tap again to build' : 'Not enough gold yet', px + mp, ty + LH * 3 + 2 * s, can ? COLR.amber : COLR.red); }
+        if (tch && m.sel && !G.unlocked.has(m.sel)) text('Locked', px + mp, ty + LH * 3 + 2 * s, COLR.red);
+        else if (tch && m.sel) { const can = G.gold >= priceOf(TOWER[m.sel], 0); text(can ? 'Tap again to build' : 'Not enough gold yet', px + mp, ty + LH * 3 + 2 * s, can ? COLR.amber : COLR.red); }
       } else {
         const t = m.tower, d = t.def, maxed = t.lvl >= 2, upc = maxed ? 0 : priceOf(d, t.lvl + 1), can = !maxed && G.gold >= upc && t.state === 'active', refund = sellValue(t), L1 = t.lvl + 1;
         const ul = maxed ? 'Max level' : 'Upgrade ' + upc, sl = m.sellArm ? 'Confirm +' + refund : 'Sell +' + refund, iw9 = 9 * s, bw3 = Math.max(tw(ul), tw(sl), tw('Confirm +' + refund)) + iw9 + 11 * s, bh = (tch ? 24 : 15) * s, by0 = Math.round((bh - LH) / 2);
@@ -548,7 +575,7 @@ const UI = (() => {
       }
     }
     if (U.dbg && !U.dlg) {
-      const bh = LH + pad * 2 - s, bw = Math.max(tw(DBG[0][0]), tw(DBG[1][0])) + pad * 2, w = bw + pad * 2, h = pad * 2 + LH + s + DBG.length * (bh + g3) - g3, x = U.dbgX, y = yB - g3 - h;
+      const bh = LH + pad * 2 - s, bw = Math.max(tw(DBG[0][0]), tw(DBG[1][0]), tw(DBG[2][0])) + pad * 2, w = bw + pad * 2, h = pad * 2 + LH + s + DBG.length * (bh + g3) - g3, x = U.dbgX, y = yB - g3 - h;
       plate(x, y, w, h, { bd: COLR.bdHi }); text('Debug', x + pad, y + pad - s, COLR.amber);
       for (let i = 0; i < DBG.length; i++) {
         const [lbl, can, fn] = DBG[i], on = can(), bx = x + pad, by = y + pad + LH + s + i * (bh + g3), hot = on && over(bx, by, bw, bh);
