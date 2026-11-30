@@ -12,12 +12,16 @@
 
 ### Towers
 
-![The seven towers in action](media/towers.jpg)
+<table>
+<tr><td><img src="media/towers/archer.jpg" alt="Archer tower"></td><td><b>Archer tower</b><br>Fast flaming arrows that hit ground and air monsters. Its range is now longer than the bombard's.</td></tr>
+<tr><td><img src="media/towers/bombard.jpg" alt="Bombard"></td><td><b>Bombard</b><br>Slow shells that burst and hurt everything nearby. Ground only, and it can't hit monsters right beside it.</td></tr>
+<tr><td><img src="media/towers/spire.jpg" alt="Storm spire"></td><td><b>Storm spire</b><br>Chain lightning that jumps between monsters and slows them. Hits flyers. Needs a blueprint.</td></tr>
+<tr><td><img src="media/towers/guard.jpg" alt="Guard post"></td><td><b>Guard post</b><br>Footmen who block the road and fight monsters hand to hand.</td></tr>
+<tr><td><img src="media/towers/flame.jpg" alt="Flame thrower (new)"></td><td><b>Flame thrower (new)</b><br>Sprays fire in a cone at ground and air monsters. Anything caught burns for 5 seconds. Needs a blueprint.</td></tr>
+<tr><td><img src="media/towers/ice.jpg" alt="Ice tower (new)"></td><td><b>Ice tower (new)</b><br>Sprays frost that slows monsters by 30% to 60% for 5 seconds. Bosses feel less of it. Needs a blueprint.</td></tr>
+<tr><td><img src="media/towers/ballista.jpg" alt="Ballista (new)"></td><td><b>Ballista (new)</b><br>Giant bolts that pierce 2 to 4 monsters, ignore armor and knock them back. Aims for bosses first. Needs a blueprint.</td></tr>
+</table>
 
-- Three new towers:
-  - **Flame thrower:** sets monsters on fire.
-  - **Ice tower:** freezes and slows them.
-  - **Ballista:** fires bolts that pierce several monsters and knock them back.
 - A run starts with the archer tower, bombard and guard post. The rest are unlocked by buying blueprints from the merchant.
 - Selling returns 25% of what you spent. Work you haven't started yet, such as a tower placed while paused, is refunded in full.
 - When you win a level, your towers sell themselves and your gold carries over.
