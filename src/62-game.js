@@ -98,7 +98,7 @@ function upgradeTower(t, byPlayer) {
   if (!t || t.lvl >= 2 || t.state !== 'active' || G.phase !== 'play') return false; const c = priceOf(t.def, t.lvl + 1); if (G.gold < c) return false;
   G.gold -= c; UI.goldShown = Math.min(UI.goldShown, G.gold); t.upgrade(); t.spent += c; t.lastPaid = c; UI.ping(t.x, t.y, t.z, byPlayer); UI.log(t.def.name + ' upgraded to level ' + (t.lvl + 1) + ' · ' + c + ' gold'); return true;
 }
-const RIPPLE = { amp: 2.4, speed: 18, dur: .4, reach: 9, blast: .5, boss: 1.5, build: .25 }, RIP = [];
+const RIPPLE = { amp: 1.2, speed: 18, dur: .4, reach: 9, blast: .5, boss: 1.5, build: .25 }, RIP = [];
 let _ripOn = false;
 function addRipple(x, z, k = 1, h = 1) { RIP.push({ x, z, t: 0, k, h }); }
 function tileAt(x, z) {

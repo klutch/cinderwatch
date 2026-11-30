@@ -442,6 +442,7 @@ class Tower {
         this.carriage.updateMatrixWorld(true); const mz = _tv.set(0, 0, this.mounts.gunLen - .2).applyMatrix4(this.barrel.matrixWorld);
         const gy = G.B.heightAt(q.x, q.z);
         G.shells.push({ x0: mz.x, y0: mz.y, z0: mz.z, tx: q.x, ty: Math.max(gy, q.y - tgt.hitH) + .05, tz: q.z, t: 0, T, dmg: d.dmg[lvl], splash: d.splash[lvl] * (perk('powder') ? 1.25 : 1), tower: this, x: mz.x, y: mz.y, z: mz.z, sm: 0, arc: 1.5 + dist * .2 });
+        addRipple(this.x, this.z, RIPPLE.blast * G.shells[G.shells.length - 1].splash / 1.7);
         const dx = Math.sin(this.gunYaw), dz = Math.cos(this.gunYaw);
         lightFlash(mz.x, mz.y + .2, mz.z, 0xffc880, 420, .16, 15);
         fxTimed(5, mz.x + dx * .2, mz.y + .1, mz.z + dz * .2, 1.9, 1.9, 4, 3, 1.6, 1, .1); fxTimed(3, mz.x + dx * .3, mz.y + .12, mz.z + dz * .3, .9, .9, 4, 3.2, 2.2, 1, .2, { grow: .8 });
@@ -633,7 +634,7 @@ function updateProjectiles(dt) {
 }
 function explodeAt(x, y, z, dmg, splash, tower) {
   const sc = splash / 1.7;
-  fxExplosion(x, y, z, sc); addRipple(x, z, RIPPLE.blast * sc);
+  fxExplosion(x, y, z, sc); addRipple(x, z, RIPPLE.blast * sc, tower ? .5 : 1);
   FX.decals.add(G.B.heightAt, x, z, splash * 1.2, .016, .013, .011, .85, 45);
   sfx('explode', x, z, 1, clamp(sc - .6, 0, 1));
   for (const m of G.mons) {
