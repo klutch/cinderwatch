@@ -31,7 +31,7 @@ A handful of firelit towers hold the great beacon of a ruined keep against endle
 
 ## Controls
 
-The game opens paused, with you in command. Press `Space` to start. The AI commander only plays if you hand the battle to it.
+The game opens paused, with you in command, and pauses again at the start of each new battlefield. Press `Space` to start. The AI commander only plays if you hand the battle to it.
 
 | Input | Action |
 | --- | --- |
