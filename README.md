@@ -25,11 +25,15 @@
   <sub>Fast flaming arrows that hit ground and air monsters. Its range is now longer than the bombard's.</sub>
 </p>
 
+<br>
+
 <p align="center">
   <img src="media/towers/bombard.webp?v=2" alt="Bombard" width="500"><br>
   <b>Bombard</b><br>
   <sub>Slow shells that burst and hurt everything nearby. Ground only, and it can't hit monsters right beside it.</sub>
 </p>
+
+<br>
 
 <p align="center">
   <img src="media/towers/spire.webp?v=2" alt="Storm spire" width="500"><br>
@@ -37,11 +41,15 @@
   <sub>Chain lightning that jumps between monsters and slows them. Hits flyers. Needs a blueprint.</sub>
 </p>
 
+<br>
+
 <p align="center">
   <img src="media/towers/guard.webp?v=2" alt="Guard post" width="500"><br>
   <b>Guard post</b><br>
   <sub>Footmen who block the road and fight monsters hand to hand.</sub>
 </p>
+
+<br>
 
 <p align="center">
   <img src="media/towers/flame.webp?v=2" alt="Flame thrower" width="500"><br>
@@ -49,11 +57,15 @@
   <sub>Sprays fire in a cone at ground and air monsters. Anything caught burns for 5 seconds. Needs a blueprint.</sub>
 </p>
 
+<br>
+
 <p align="center">
   <img src="media/towers/ice.webp?v=2" alt="Ice tower" width="500"><br>
   <b>Ice tower</b> · new<br>
   <sub>Sprays frost that slows monsters by 30% to 60% for 5 seconds. Bosses feel less of it. Needs a blueprint.</sub>
 </p>
+
+<br>
 
 <p align="center">
   <img src="media/towers/ballista.webp?v=2" alt="Ballista" width="500"><br>
