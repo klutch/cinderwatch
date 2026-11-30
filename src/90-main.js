@@ -73,10 +73,9 @@ const _mm = new THREE.Matrix4(), _mq = new THREE.Quaternion(), _mv = new THREE.V
 function step(rdt) {
   G.slowmo = Math.max(0, G.slowmo - rdt);
   const dt = rdt * (G.slowmo > 0 ? lerp(1, .32, sat(G.slowmo / .35)) : 1);
-  G.t += dt; SH.uTime.value = G.t;
+  G.t += dt; G.envT += dt; SH.uTime.value = G.envT;
   const B = G.B;
-  beginParts(); G.hbars.length = 0;
-  updateFX(dt, G.t);
+  beginParts(); beginFX(); G.hbars.length = 0;
   const live = G.phase === 'play' || G.phase === 'defeat' || G.phase === 'clear';
   if (live) {
     updateWaves(dt); aiThink(dt);
@@ -96,7 +95,38 @@ function step(rdt) {
       }
     }
   }
-  const spray = B.bio.spray;
+  markFX();
+  envSpray(dt, live);
+  updateFX(dt, G.envT, false);
+  updateDebris(dt, FX.groundAt, d => { UI.coinFrom(d.p.x, d.p.y, d.p.z, d.value || 0); fxTimed(5, d.p.x, d.p.y, d.p.z, .5, .5, 2.4, 1.8, .6, .8, .12); });
+  updatePhase(dt);
+  updateCamera(dt);
+  envLights(dt);
+  endParts(); endFX();
+  UI.update(rdt);
+  if (AU.ready) { let lit = 0; for (const t of G.towers) if (t.alive && t.em.on > .5 && t.kind !== 'spire') lit++; AU.setAmbience(sat((.3 + lit * .06) * LT.beaconOn + .05), sat((G.phase === 'play' ? .5 : .85) * B.bio.wind), G.bossAlive && G.phase === 'play' ? 1 : 0); AU.update(rdt); }
+}
+function stepPaused(rdt) {
+  G.envT += rdt; SH.uTime.value = G.envT;
+  rewindFX();
+  envSpray(rdt, G.phase === 'play' || G.phase === 'defeat' || G.phase === 'clear');
+  updateFX(rdt, G.envT, true);
+  updateCamera(rdt);
+  envLights(0);
+  endFX();
+  UI.update(rdt);
+}
+function envLights(dt) {
+  updateLights(dt, G.envT, CAM.x, CAM.z);
+  _torch.length = 0;
+  for (const m of G.mons) if ((m.torch || m.glowL) && !m.dead && m.vis) _torch.push(m);
+  for (const f of G.men) if (f.torch && !f.dead) _torch.push(f);
+  for (const a of G.arrows) _torch.push(a);
+  updateTorchLights(dt, _torch, CAM.x, CAM.z);
+  collectMistLights();
+}
+function envSpray(dt, live) {
+  const B = G.B, spray = B.bio.spray; FX.env = true;
   if (live && B.fallAt && spray === 'lava') {
     const f = B.fallAt, ax = Math.abs(f.oz), az = Math.abs(f.ox);
     if (rnd() < dt * 9) { const tau = rr(.1, 1.1), o = f.ext + f.v0 * tau, sd = rr(-.8, .8) * f.w; fxPart(f.x + f.ox * o + ax * sd, f.y - 4.5 * tau * tau, f.z + f.oz * o + az * sd, f.ox * rr(.2, 1.2) + rr(-.4, .4), rr(.2, 1.6), f.oz * rr(.2, 1.2) + rr(-.4, .4), rr(.6, 1.3), rr(.045, .075), rr(1.8, 3), rr(.6, 1.1), .12, { grav: 2.5, drag: .4, wob: 1 }); }
@@ -107,19 +137,7 @@ function step(rdt) {
     if (rnd() < dt * 16) { const tau = rr(.7, 1.25), o = f.ext + f.v0 * tau, d = 4.5 * tau * tau, sd = rr(-.8, .8) * f.w; fxSmoke(f.x + f.ox * o + ax * sd, f.y - d, f.z + f.oz * o + az * sd, f.ox * rr(.1, .5), rr(-1.6, -.6), f.oz * rr(.1, .5), rr(.9, 1.7), rr(.3, .5), .8, .9, 1.15, 1.5, .14, { drag: .5 }); }
     if (rnd() < dt * 16) { const tau = rr(.05, .5), o = f.ext + f.v0 * tau, sd = rr(-.9, .9) * f.w; fxPart(f.x + f.ox * o + ax * sd, f.y - 4.5 * tau * tau, f.z + f.oz * o + az * sd, f.ox * rr(.8, 1.6) + rr(-.3, .3), rr(-1, .6) - 9 * tau, f.oz * rr(.8, 1.6) + rr(-.3, .3), rr(.5, .9), rr(.04, .065), .3, .42, .62, { grav: 9, drag: .2 }); }
   }
-  updateDebris(dt, FX.groundAt, d => { UI.coinFrom(d.p.x, d.p.y, d.p.z, d.value || 0); fxTimed(5, d.p.x, d.p.y, d.p.z, .5, .5, 2.4, 1.8, .6, .8, .12); });
-  updatePhase(dt);
-  updateCamera(dt);
-  updateLights(dt, G.t, CAM.x, CAM.z);
-  _torch.length = 0;
-  for (const m of G.mons) if ((m.torch || m.glowL) && !m.dead && m.vis) _torch.push(m);
-  for (const f of G.men) if (f.torch && !f.dead) _torch.push(f);
-  for (const a of G.arrows) _torch.push(a);
-  updateTorchLights(dt, _torch, CAM.x, CAM.z);
-  collectMistLights();
-  endParts(); endFX();
-  UI.update(rdt);
-  if (AU.ready) { let lit = 0; for (const t of G.towers) if (t.alive && t.em.on > .5 && t.kind !== 'spire') lit++; AU.setAmbience(sat((.3 + lit * .06) * LT.beaconOn + .05), sat((G.phase === 'play' ? .5 : .85) * B.bio.wind), G.bossAlive && G.phase === 'play' ? 1 : 0); AU.update(rdt); }
+  FX.env = false;
 }
 
 let _last = 0, _acc = 0, _frames = 0, _slow = 0, _fast = 0, _hold = 0, _back = 12;
@@ -127,7 +145,8 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (now - _last < 10.5) return;
   const raw = (now - _last) / 1000, rdt = Math.min(.05, Math.max(.001, raw)); _last = now; R.frameDt = rdt;
-  if (G.paused) { updateCamera(rdt); UI.update(rdt); } else for (let i = 0; i < G.speed && !G.paused; i++) step(rdt);
+  if (G.paused && G.t > 0) stepPaused(rdt);
+  else { step(rdt); for (let i = 1; i < G.speed && !G.paused; i++) step(rdt); }
   R.fade = Math.min(1, R.fade + rdt * 1.6);
   applyCamera(); renderFrame(); UI.draw();
   if (document.hidden || raw > .25) { _acc = 0; _frames = 0; return; }

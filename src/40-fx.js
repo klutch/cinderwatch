@@ -282,7 +282,7 @@ void main(){ float r = length(vUv); float sd = floor(vCol.a) ; float al = fract(
 
 const FX = {
   add: null, alpha: null, segs: null, decals: null,
-  parts: [], smokes: [], flames: [], timed: [], bolts: [], shake: 0, shakeK: 1, shakeX: 0, shakeY: 0, groundAt: () => 0,
+  parts: [], smokes: [], flames: [], timed: [], bolts: [], env: false, mA: 0, mAL: 0, mSG: 0, shake: 0, shakeK: 1, shakeX: 0, shakeY: 0, groundAt: () => 0,
 };
 function initFX() {
   FX.add = new SpriteBatch(2600, false); FX.alpha = new SpriteBatch(700, true); FX.segs = new SegBatch(600); FX.decals = new DecalBatch(40);
@@ -290,11 +290,11 @@ function initFX() {
 }
 function fxPart(x, y, z, vx, vy, vz, life, size, r, g, b, o) {
   if (FX.parts.length > 1700) return;
-  FX.parts.push({ x, y, z, vx, vy, vz, life, max: life, size, r, g, b, grav: o && o.grav || 0, drag: o && o.drag || 0, streak: o && o.streak || 0, rise: o && o.rise || 0, bounce: o && o.bounce || 0, seed: rnd() * 100, wob: o && o.wob || 0 });
+  FX.parts.push({ x, y, z, vx, vy, vz, life, max: life, size, r, g, b, env: FX.env, grav: o && o.grav || 0, drag: o && o.drag || 0, streak: o && o.streak || 0, rise: o && o.rise || 0, bounce: o && o.bounce || 0, seed: rnd() * 100, wob: o && o.wob || 0 });
 }
 function fxSmoke(x, y, z, vx, vy, vz, life, size, grow, r, g, b, a, o) {
   if (FX.smokes.length > 640) return;
-  FX.smokes.push({ x, y, z, vx, vy, vz, life, max: life, size, grow, r, g, b, a, drag: o && o.drag !== undefined ? o.drag : 1.2, seed: rnd() * 100, rise: o && o.rise || 0 });
+  FX.smokes.push({ x, y, z, vx, vy, vz, life, max: life, size, grow, r, g, b, a, env: FX.env, drag: o && o.drag !== undefined ? o.drag : 1.2, seed: rnd() * 100, rise: o && o.rise || 0 });
 }
 function fxSparks(x, y, z, n, speed, r, g, b, o = {}) {
   for (let i = 0; i < n; i++) {
@@ -331,9 +331,13 @@ function addFlame(o) {
 }
 function removeFlame(f) { if (!f) return; f.alive = false; const i = FX.flames.indexOf(f); if (i >= 0) swapRemove(FX.flames, i); }
 
-function updateFX(dt, t) {
-  const A = FX.add, AL = FX.alpha, SG = FX.segs, groundAt = FX.groundAt;
-  A.begin(); AL.begin(); SG.begin();
+function beginFX() { FX.add.begin(); FX.alpha.begin(); FX.segs.begin(); }
+function markFX() { FX.mA = FX.add.n; FX.mAL = FX.alpha.n; FX.mSG = FX.segs.n; }
+function rewindFX() { FX.add.n = FX.mA; FX.alpha.n = FX.mAL; FX.segs.n = FX.mSG; }
+// frozen: only environment particles and flames advance
+function updateFX(dt, t, frozen) {
+  const A = FX.add, AL = FX.alpha, SG = FX.segs, groundAt = FX.groundAt, gdt = frozen ? 0 : dt, dt0 = dt;
+  FX.env = true;
   const rx = Math.cos(CAM.yaw), rz = -Math.sin(CAM.yaw), se = Math.sin(CAM.elev), ce = Math.cos(CAM.elev), ux = -se * Math.sin(CAM.yaw), uy = ce, uz = -se * Math.cos(CAM.yaw);
   for (const f of FX.flames) {
     const on = f.on; if (on <= .01) continue;
@@ -350,9 +354,10 @@ function updateFX(dt, t) {
     }
     if (f.smoke > 0) { f.sacc = (f.sacc || 0) + dt * f.smoke * on; while (f.sacc >= 1) { f.sacc -= 1; fxSmoke(f.x + rr(-.2, .2) * s, f.y + s * 1.3, f.z + rr(-.2, .2) * s, rr(-.15, .15), rr(.9, 1.5), rr(-.15, .15), rr(2.5, 4.5), s * .7, s * 1.6, .16, .15, .16, .22, { drag: .25, rise: .1 }); } }
   }
+  FX.env = false;
   const P = FX.parts;
   for (let i = P.length - 1; i >= 0; i--) {
-    const p = P[i]; p.life -= dt; if (p.life <= 0) { swapRemove(P, i); continue; }
+    const p = P[i], dt = p.env ? dt0 : gdt; p.life -= dt; if (p.life <= 0) { swapRemove(P, i); continue; }
     p.vy += (p.rise - p.grav) * dt; const dr = Math.exp(-p.drag * dt); p.vx *= dr; p.vy *= dr; p.vz *= dr;
     if (p.wob) { p.vx += n1(t * 1.7 + p.seed, p.seed) * dt * 1.4; p.vz += n1(t * 1.3 + p.seed * 2, p.seed + 3) * dt * 1.4; }
     p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
@@ -365,7 +370,7 @@ function updateFX(dt, t) {
   }
   const Sm = FX.smokes;
   for (let i = Sm.length - 1; i >= 0; i--) {
-    const p = Sm[i]; p.life -= dt; if (p.life <= 0) { swapRemove(Sm, i); continue; }
+    const p = Sm[i], dt = p.env ? dt0 : gdt; p.life -= dt; if (p.life <= 0) { swapRemove(Sm, i); continue; }
     const dr = Math.exp(-p.drag * dt); p.vx *= dr; p.vy = p.vy * dr + p.rise * dt; p.vz *= dr;
     p.x += (p.vx + .12) * dt; p.y += p.vy * dt; p.z += (p.vz + .05) * dt;
     const k = 1 - p.life / p.max, sz = p.size + p.grow * (1 - Math.exp(-k * 3));
@@ -373,14 +378,14 @@ function updateFX(dt, t) {
   }
   const Tm = FX.timed;
   for (let i = Tm.length - 1; i >= 0; i--) {
-    const s = Tm[i]; s.life -= dt; if (s.life <= 0) { swapRemove(Tm, i); continue; }
+    const s = Tm[i]; s.life -= gdt; if (s.life <= 0) { swapRemove(Tm, i); continue; }
     const k = 1 - s.life / s.max, g = 1 + s.grow * (1 - Math.exp(-k * 4));
     A.push(s.x, s.y, s.z, s.w * g, s.h * g, s.rot, s.anchor, s.r, s.g, s.b, s.a, s.type, s.seed, k, s.ground);
   }
   const Bo = FX.bolts;
   for (let i = Bo.length - 1; i >= 0; i--) {
-    const b = Bo[i]; b.life -= dt; if (b.life <= 0) { swapRemove(Bo, i); continue; }
-    b.re -= dt;
+    const b = Bo[i]; b.life -= gdt; if (b.life <= 0) { swapRemove(Bo, i); continue; }
+    b.re -= gdt;
     if (!b.pts || b.re <= 0) {
       b.re = .045; const n = Math.max(3, Math.round(Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1], b.b[2] - b.a[2]) / .45)), pts = [];
       for (let k = 0; k <= n; k++) { const u = k / n, j = Math.sin(u * PI) * .34; pts.push([lerp(b.a[0], b.b[0], u) + rr(-j, j), lerp(b.a[1], b.b[1], u) + rr(-j, j), lerp(b.a[2], b.b[2], u) + rr(-j, j)]); }
@@ -390,6 +395,7 @@ function updateFX(dt, t) {
     for (let j = 0; j < b.pts.length - 1; j++) { const p = b.pts[j], q = b.pts[j + 1]; SG.push(p[0], p[1], p[2], w, q[0], q[1], q[2], w, c[0] * 4, c[1] * 4, c[2] * 4, k); SG.push(p[0], p[1], p[2], w * 3.5, q[0], q[1], q[2], w * 3.5, c[0], c[1], c[2], k * .35); }
     if (b.fork > 0) { const p = b.pts[b.fork]; SG.push(p[0], p[1], p[2], w * .7, p[0] + b.fd[0] * .7, p[1] + b.fd[1] * .7, p[2] + b.fd[2] * .7, w * .2, c[0] * 3, c[1] * 3, c[2] * 3, k); }
   }
+  if (frozen) return;
   FX.decals.update(dt);
   FX.shake = Math.max(0, FX.shake - dt * 2.6);
   const sh = FX.shake * FX.shake * FX.shakeK; FX.shakeX = n1(t * 31, 7) * sh * .22; FX.shakeY = n1(t * 37, 9) * sh * .22;
