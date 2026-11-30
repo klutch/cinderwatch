@@ -85,6 +85,13 @@ const UI = (() => {
     window.addEventListener('blur', () => U.keys.clear());
     window.addEventListener('contextmenu', e => e.preventDefault());
     window.addEventListener('keydown', e => {
+      if (U.dlg) {
+        const k = e.key, inp = U.dlgIn;
+        if (k === 'Enter') closeDlg(true); else if (k === 'Escape') closeDlg(false);
+        else if (document.activeElement !== inp) { if (/^[0-9]$/.test(k) && inp.value.length < 7) inp.value += k; else if (k === 'Backspace') inp.value = inp.value.slice(0, -1); inp.focus(); }
+        else return;
+        e.preventDefault(); return;
+      }
       if (PAN[e.code] && !e.ctrlKey && !e.metaKey && !e.altKey) { U.keys.add(e.code); e.preventDefault(); }
       if (e.repeat) return; audioGesture(); U.keepAwake(); U.touch = false;
       const k = e.key;
@@ -106,6 +113,27 @@ const UI = (() => {
   }
   const PAN = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1], KeyA: [1, 0], KeyD: [-1, 0], KeyW: [0, 1], KeyS: [0, -1] };
   function doContinue() { if (continueShop()) { sfx('uiClick', CAM.x, CAM.z, .8); buzz(10); } }
+  const DBG = [['Quick win', () => G.phase === 'play', quickWin], ['Add gold', () => true, openGold]];
+  function quickWin() {
+    U.dbg = false; if (G.phase !== 'play') return;
+    for (const m of G.mons) removeMonster(m); G.mons.length = 0; G.queue.length = 0; G.spawning = false; G.bossWave = false; G.paused = false;
+    setPhase('clear'); sfx('uiClick', CAM.x, CAM.z, .8);
+  }
+  function openGold() {
+    U.dbg = false; U.dlg = 'gold';
+    if (!U.dlgIn) {
+      const el = document.createElement('input'); el.type = 'text'; el.inputMode = 'numeric'; el.pattern = '[0-9]*'; el.maxLength = 7; el.autocomplete = 'off'; el.setAttribute('aria-label', 'Gold to add');
+      Object.assign(el.style, { position: 'fixed', left: '50%', top: '38%', width: '1px', height: '1px', opacity: '0', fontSize: '16px', border: '0', padding: '0', pointerEvents: 'none' });
+      el.addEventListener('input', () => { const v = el.value.replace(/[^0-9]/g, '').slice(0, 7); if (v !== el.value) el.value = v; });
+      document.body.appendChild(el); U.dlgIn = el;
+    }
+    U.dlgIn.value = ''; U.dlgIn.focus(); sfx('uiClick', CAM.x, CAM.z, .6);
+  }
+  function closeDlg(ok) {
+    const n = parseInt(U.dlgIn.value, 10);
+    if (ok && n > 0) { G.gold += n; U.goldShown += n; U.goldBump = 1; sfx('coin', CAM.x, CAM.z, 1); } else sfx('uiClick', CAM.x, CAM.z, .6);
+    U.dlg = null; U.dlgIn.blur();
+  }
   function togglePause() { G.paused = !G.paused; sfx('uiClick', CAM.x, CAM.z, .6); }
   function cycleSpeed() { G.speed = G.speed % 3 + 1; if (G.paused) G.paused = false; sfx('uiClick', CAM.x, CAM.z, .6); }
   function soundTap() { if (AU.ready && U.sndArmed) setMute(!AU.muted); }
@@ -197,6 +225,8 @@ const UI = (() => {
   function onTap(x, y, held) {
     const now = performance.now();
     const b = held && inRect(held, x, y, U.touch ? 44 : 8) ? held : btnAt(x, y); if (b) { if (!b.hud) touchInput(); b.fn(); return; }
+    if (U.dlg) return;
+    if (U.dbg) { U.dbg = false; return; }
     if (inRect(U.menuRect, x, y, 0)) return;
     const mo = U.armed ? null : pickMon(x, y);
     if (mo) { U.lastTap.t = -9; if (U.mon === mo) U.mon = null; else { U.mon = mo; U.menu = null; } sfx('uiHover', mo.x, mo.z, .9); buzz(6); return; }
@@ -217,6 +247,7 @@ const UI = (() => {
     P.needsUpdate = true; mesh.visible = true;
   }
   function pollGamepad(dt) {
+    if (U.dlg) return;
     const pads = navigator.getGamepads ? navigator.getGamepads() : []; let gp = null; for (const p of pads) if (p && p.connected) { gp = p; break; }
     if (gp && G.phase === 'shop') { const a = !!(gp.buttons[0] && gp.buttons[0].pressed); if (a && !U.gp.prev[0]) doContinue(); U.gp.prev[0] = a; return; }
     if (!gp || !G.B || G.phase !== 'play') return;
@@ -336,6 +367,11 @@ const UI = (() => {
       const wide = !AU.ready && xl + wl + g3 + rightW + 5 * s + iR <= W;
       U.soundRect = sq('sound', xl, wide ? wl : zb, soundTap, AU.ready ? (AU.muted ? 'Sound is off (M)' : 'Sound is on (M)') : 'Sound', (x, y) => { if (wide) { PX.icon(c, icn, x + pad, y + Math.round((zb - ih2 * s) / 2), s, .85); text(lbl, x + pad + iw2 * s + 3 * s, y + Math.round((zb - LH) / 2) + s, COLR.tx); } else PX.icon(c, icn, x + Math.round((zb - iw2 * k) / 2), y + Math.round((zb - ih2 * k) / 2), k, AU.ready ? 1 : .8); }, !AU.ready);
       xl += (wide ? wl : zb) + g3; }
+    if (HASH.debug) {
+      const k = Math.max(s, Math.floor(zb / 12)), [iw3, ih3] = PX.iconSize('bug');
+      sq('debug', xl, zb, () => { U.dbg = !U.dbg; sfx('uiClick', CAM.x, CAM.z, .6); }, 'Debug', (x, y) => PX.icon(c, 'bug', x + Math.round((zb - iw3 * k) / 2), y + Math.round((zb - ih3 * k) / 2), k, 1), U.dbg);
+      U.dbgX = xl; xl += zb + g3;
+    } else U.dbg = false;
     let xr = Wr - 5 * s - zb; const cur = camZoomNow();
     if (nR === 3) { sq('full', xr, zb, toggleFull, 'Full screen', corners, false); xr -= zb + g3; }
     sq('zin', xr, zb, () => camZoomBy(1.5), 'Zoom in (+)', glyph('+', cur < 2.99 ? COLR.tx : '#5a5448'), false); xr -= zb + g3;
@@ -466,6 +502,30 @@ const UI = (() => {
         let w = PX.measure(t1) * sc; for (const l of t2) w = Math.max(w, tw(l)); w += pad * 4; const h = PX.LINE * sc + LH * t2.length + pad * 2 + 2 * s, yy = Hb - h - 12 * s - zb;
         c.globalAlpha = a; plate(Math.round(W / 2 - w / 2), yy, w, h); PX.text(c, t1, W / 2, yy + pad, sc, '#ffd9a8', { align: 'c' }); t2.forEach((l, k) => text(l, W / 2, yy + pad + PX.LINE * sc + s + k * LH, k === 0 && t2.length > 1 ? COLR.tx : COLR.dim, { align: 'c' })); c.globalAlpha = 1;
       }
+    }
+    if (U.dbg && !U.dlg) {
+      const bh = LH + pad * 2 - s, bw = Math.max(tw(DBG[0][0]), tw(DBG[1][0])) + pad * 2, w = bw + pad * 2, h = pad * 2 + LH + s + DBG.length * (bh + g3) - g3, x = U.dbgX, y = yB - g3 - h;
+      plate(x, y, w, h, { bd: COLR.bdHi }); text('Debug', x + pad, y + pad - s, COLR.amber);
+      for (let i = 0; i < DBG.length; i++) {
+        const [lbl, can, fn] = DBG[i], on = can(), bx = x + pad, by = y + pad + LH + s + i * (bh + g3), hot = on && over(bx, by, bw, bh);
+        plate(bx, by, bw, bh, hot ? { bd: COLR.bdHi, bg: COLR.bg2 } : {}); text(lbl, bx + pad, by + pad - s, on ? COLR.tx : COLR.dim);
+        U.hud.push({ id: 'dbg' + i, x: bx, y: by, w: bw, h: bh, hot, fn: on ? fn : () => sfx('uiDeny', CAM.x, CAM.z, .5), hud: true }); if (hot) U.hudHot = true;
+      }
+    }
+    if (U.dlg) {
+      c.fillStyle = 'rgba(4,5,9,0.6)'; c.fillRect(0, 0, W, H); U.hud.length = 0; U.btns.length = 0;
+      const v = U.dlgIn.value, k = s * 2, bh = LH + pad * 2 - s, fh = PX.LINE * k + pad * 2, w = Math.max(PX.measure('0000000') * k + pad * 2, tw('How much gold?')) + pad * 2, h = pad * 2 + LH + s + fh + g3 + bh + g3, x = Math.round(W / 2 - w / 2), y = Math.round(H * .38 - h / 2);
+      plate(x, y, w, h, { bd: COLR.bdHi }); text('How much gold?', x + pad, y + pad - s, COLR.amber);
+      const fx = x + pad, fy = y + pad + LH + s, fw = w - pad * 2;
+      plate(fx, fy, fw, fh, { bg: '#0b0d14' }); if (v) PX.text(c, v, fx + pad, fy + pad, k, '#ffe2a0');
+      if (Math.floor(performance.now() / 500) % 2 === 0) { c.fillStyle = COLR.amber; c.fillRect(fx + pad + (v ? PX.measure(v) * k + k : 0), fy + pad, k, PX.LINE * k - k); }
+      U.hud.push({ id: 'dlgField', x: fx, y: fy, w: fw, h: fh, fn: () => U.dlgIn.focus(), hud: true });
+      const bw = Math.floor((fw - g3) / 2), by = fy + fh + g3;
+      [['Okay', true], ['Cancel', false]].forEach(([lbl, ok], i) => {
+        const bx = fx + i * (bw + g3), hot = over(bx, by, bw, bh), down = U.press === 'dlg' + i;
+        plate(bx, by + (down ? s : 0), bw, bh, hot || down ? { bd: COLR.bdHi, bg: COLR.bg2 } : {}); text(lbl, bx + bw / 2, by + pad - s + (down ? s : 0), ok ? COLR.amber : COLR.tx, { align: 'c' });
+        U.hud.push({ id: 'dlg' + i, x: bx, y: by, w: bw, h: bh, hot, fn: () => closeDlg(ok), hud: true }); if (hot) U.hudHot = true;
+      });
     }
     if (HASH.fps) { text(R.fpsText || '', 6 * s + iL, Hb - 30 * s, COLR.ok, { outline: COLR.dark }); }
   }

@@ -376,6 +376,17 @@ const PX = (() => {
       '.SSssss......',
       'kkkkkkkk.....',
     ],
+    bug: [
+      '.k.....k.',
+      '..k...k..',
+      '...sSs...',
+      'k.sEEEs.k',
+      '.kEEeEEk.',
+      'k.EEeEE.k',
+      '.kEEeEEk.',
+      '..EEeEE..',
+      '...EEE...',
+    ],
     ballista: [
       '......S......',
       '.....SkS.....',
