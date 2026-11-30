@@ -45,7 +45,7 @@ Chain lightning that jumps between monsters and slows them. Hits flyers. Needs a
 
 Footmen who block the road and fight monsters hand to hand.
 
-![Guard post](media/towers/guard.webp?v=5)
+![Guard post](media/towers/guard.webp?v=7)
 
 ### Flame thrower (new)
 

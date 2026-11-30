@@ -4,8 +4,11 @@ const { spawn, spawnSync } = require('child_process'); const fs = require('fs');
 const ROOT = path.dirname(__dirname), MEDIA = path.join(ROOT, 'media'), OUT = path.join(MEDIA, 'towers');
 const KINDS = ['archer', 'bombard', 'spire', 'guard', 'flame', 'ice', 'ballista'];
 const only = process.argv[2] ? process.argv[2].split(',') : ['intro'].concat(KINDS, 'merchant'), seed = process.argv[3] || '5';
-const SIZE = 500, ZOOM = 2.3, FRAMES = 40, FPS = 20, SHOP_FRAMES = 64, SHOP_HOLD = 2000, STAGE_FRAMES = 80, STAGE_PRE = 1.4, INTRO_AFTER = 1.6;
-const STAGE = { spire: [['skel', 4.9, 25], ['rat', 5.6, 20], ['ghoul', 6.3, 45], ['skel', 7.1, 45]] };
+const SIZE = 500, ZOOM = 2.3, FRAMES = 40, FPS = 20, SHOP_FRAMES = 64, SHOP_HOLD = 2000, INTRO_AFTER = 1.6;
+const STAGE = {
+  spire: { pre: 1.4, frames: 80, mobs: [['skel', 4.9, 25], ['rat', 5.6, 20], ['ghoul', 6.3, 45], ['skel', 7.1, 45]] },
+  guard: { pre: .6, frames: 90, mobs: [['skel', 3.0, 70], ['ghoul', 3.5, 110], ['skel', 3.9, 90], ['rat', 4.4, 40], ['skel', 4.9, 120], ['ghoul', 5.4, 140]] },
+};
 const win = process.platform === 'win32';
 const CHROME = process.env.CHROME || (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
 const PYTHON = process.env.PYTHON || (win ? 'python' : 'python3');
@@ -74,19 +77,20 @@ fr[0].save(out, save_all=True, append_images=fr[1:], duration=[ms] * (len(fr) - 
       const pi = B.pads.map((p, i) => [Math.abs(p.s - B.L * .45), i]).sort((a, b) => a[0] - b[0])[0][1], pad = B.pads[pi];
       G.lives = 999; c.build(pi, '${kind}', 2); const t = G.towers[G.towers.length - 1];
       c.lock = [t.x, t.z, ${ZOOM}];
-      const boss = '${kind}' === 'ballista', stage = ${JSON.stringify(STAGE[kind] || null)}, types = '${kind}' === 'spire' ? ['bat', 'skel', 'gargoyle'] : ['skel', 'ghoul', 'skel'];
+      const boss = '${kind}' === 'ballista', stage = ${JSON.stringify(STAGE[kind] ? STAGE[kind].mobs : null)}, types = '${kind}' === 'spire' ? ['bat', 'skel', 'gargoyle'] : ['skel', 'ghoul', 'skel'];
       if (boss || stage) { G.queue.length = 0; G.spawning = false; G.nextIn = 1e9; for (const m of G.mons.slice()) if (!m.dead) c.hitMonster(m, 1e6, 'arrow', 0, 0, null); }
       const big = boss ? c.spawnMonster('giant', { s: pad.s - 9 }) : null; if (big) big.hp = big.maxHp * .7;
       c.clipSpawn = () => { G.lives = 999; c.FX.shake = 0; if (!boss && !stage && Math.random() < .25) c.spawnMonster(types[Math.random() * 3 | 0], { s: pad.s - 5 + Math.random() * 2, hpMul: 6 }); };
       for (let k = 0; k < (boss || stage ? 360 : 150) || (!stage && k < 600 && !(t.cool > 0 && t.cool < .4)); k++) { if (k % 12 === 0) c.clipSpawn(); c.tick(1 / 60, false); }
       const ri = Math.round(pad.s / (B.L / (B.n - 1)));
       if (stage) for (const [type, back, hp] of stage) { const m = c.spawnMonster(type, { s: pad.s - back, lat: Math.random() - .5 }); m.hp = m.maxHp = hp; }
-      if (stage) for (let k = 0; k < ${STAGE_PRE} * 60; k++) c.tick(1 / 60, false);
-      const fx = big ? (t.x + big.x) / 2 : stage ? (t.x + B.px[ri]) / 2 : t.x, fz = big ? (t.z + big.z) / 2 : stage ? (t.z + B.pz[ri]) / 2 : t.z;
-      c.lock = [fx, fz, big || stage ? ${ZOOM} * .7 : ${ZOOM}]; c.tick(1 / 60, false);
+      if (stage) for (let k = 0; k < ${STAGE[kind] ? STAGE[kind].pre : 0} * 60; k++) c.tick(1 / 60, false);
+      const men = G.men.filter(f => !f.dead), mx = men.reduce((a, f) => a + f.x, 0) / (men.length || 1), mz = men.reduce((a, f) => a + f.z, 0) / (men.length || 1), onMen = '${kind}' === 'guard' && men.length;
+      const fx = big ? (t.x + big.x) / 2 : onMen ? t.x + (mx - t.x) * .75 : stage ? (t.x + B.px[ri]) / 2 : t.x, fz = big ? (t.z + big.z) / 2 : onMen ? t.z + (mz - t.z) * .75 : stage ? (t.z + B.pz[ri]) / 2 : t.z;
+      c.lock = [fx, fz, onMen ? ${ZOOM} : big || stage ? ${ZOOM} * .7 : ${ZOOM}]; for (let k = 0; k < (stage ? 30 : 1); k++) c.tick(1 / 60, false);
       const q = c.UI.proj(fx, t.y + 1.2, fz), d = c.R.dpr || 1; return { x: q.x / d, y: q.y / d }; })()`);
     const step = `(() => { const c = __cw; c.clipSpawn(); c.tick(${.5 / FPS}, false); c.tick(${.5 / FPS}, true); c.clipBars(); })()`;
-    if (!await record(kind, STAGE[kind] ? STAGE_FRAMES : FRAMES, step, { x: p.x - SIZE / 2, y: p.y - SIZE / 2, width: SIZE, height: SIZE }, path.join(OUT, kind + '.webp'), 0, 1)) break;
+    if (!await record(kind, STAGE[kind] ? STAGE[kind].frames : FRAMES, step, { x: p.x - SIZE / 2, y: p.y - SIZE / 2, width: SIZE, height: SIZE }, path.join(OUT, kind + '.webp'), 0, 1)) break;
   }
   if (only.includes('merchant')) {
     const v = await ev(`(() => { const c = __cw, G = c.G; c.lock = null; c.UI.setManual(true); G.unlocked.clear(); for (const k of ['archer', 'bombard', 'guard']) G.unlocked.add(k); G.lives = G.maxLives; G.slain = 60; c.setPhase('clear');
