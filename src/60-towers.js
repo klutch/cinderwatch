@@ -632,7 +632,7 @@ function updateProjectiles(dt) {
 }
 function explodeAt(x, y, z, dmg, splash, tower) {
   const sc = splash / 1.7;
-  fxExplosion(x, y, z, sc);
+  fxExplosion(x, y, z, sc); addRipple(x, z, RIPPLE.blast * sc);
   FX.decals.add(G.B.heightAt, x, z, splash * 1.2, .016, .013, .011, .85, 45);
   sfx('explode', x, z, 1, clamp(sc - .6, 0, 1));
   for (const m of G.mons) {

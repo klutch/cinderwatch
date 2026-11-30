@@ -96,18 +96,18 @@ function upgradeTower(t, byPlayer) {
   if (!t || t.lvl >= 2 || t.state !== 'active' || G.phase !== 'play') return false; const c = priceOf(t.def, t.lvl + 1); if (G.gold < c) return false;
   G.gold -= c; UI.goldShown = Math.min(UI.goldShown, G.gold); t.upgrade(); t.spent += c; t.lastPaid = c; UI.ping(t.x, t.y, t.z, byPlayer); return true;
 }
-const RIPPLE = { amp: .6, speed: 18, dur: .4, reach: 9 }, RIP = [];
+const RIPPLE = { amp: .6, speed: 18, dur: .4, reach: 9, blast: .5, boss: 1.5 }, RIP = [];
 let _ripOn = false;
-function addRipple(x, z) { RIP.push({ x, z, t: 0 }); }
+function addRipple(x, z, k = 1) { RIP.push({ x, z, t: 0, k }); }
 function nearestTile(x, z) { let best = null, bd = 1e9; for (const p of G.B.pieces) if (p.kind === 'chunk') { const d = dist2(p.cx, p.cz, x, z); if (d < bd) { bd = d; best = p; } } return best; }
 function updateRipples(dt) {
   if (!RIP.length && !_ripOn) return;
   const B = G.B, { amp, speed, dur, reach } = RIPPLE;
-  for (let i = RIP.length - 1; i >= 0; i--) { RIP[i].t += dt; if (RIP[i].t > reach / speed + dur) swapRemove(RIP, i); }
+  for (let i = RIP.length - 1; i >= 0; i--) { RIP[i].t += dt; if (RIP[i].t > reach * RIP[i].k / speed + dur) swapRemove(RIP, i); }
   for (const p of B.pieces) {
     if (p.kind !== 'chunk') continue;
     let h = 0;
-    for (const r of RIP) { const d = Math.hypot(p.cx - r.x, p.cz - r.z), u = r.t - d / speed; if (d < reach && u > 0 && u < dur) h += amp * (1 - d / reach) * Math.sin(PI * u / dur); }
+    for (const r of RIP) { const d = Math.hypot(p.cx - r.x, p.cz - r.z), u = r.t - d / speed, R = reach * r.k; if (d < R && u > 0 && u < dur) h += amp * r.k * (1 - d / R) * Math.sin(PI * u / dur); }
     p.lift = h; p.mesh.position.y = p.cy + h;
   }
   for (const t of G.towers) {
