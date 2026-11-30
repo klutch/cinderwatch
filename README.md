@@ -47,13 +47,13 @@ Footmen who block the road and fight monsters hand to hand.
 
 Sprays fire in a cone at ground and air monsters. Anything caught burns for 5 seconds. Needs a blueprint.
 
-![Flame thrower](media/towers/flame.webp?v=5)
+![Flame thrower](media/towers/flame.webp?v=6)
 
 ### Ice tower (new)
 
 Sprays frost that slows monsters by 30% to 60% for 5 seconds. Bosses feel less of it. Needs a blueprint.
 
-![Ice tower](media/towers/ice.webp?v=5)
+![Ice tower](media/towers/ice.webp?v=6)
 
 ### Ballista (new)
 

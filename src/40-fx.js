@@ -107,7 +107,7 @@ function collectMistLights() {
 }
 
 const SPR_VERT = `
-attribute vec3 iPos; attribute vec4 iSize; attribute vec4 iCol; attribute vec4 iMisc;
+attribute vec3 iPos; attribute vec3 iPrev; attribute vec4 iSize; attribute vec4 iCol; attribute vec4 iMisc;
 varying vec2 vUv; varying vec4 vCol; varying vec4 vMisc;
 #ifdef LIT
 uniform vec3 uLightPos[${12}]; uniform vec3 uLightCol[${12}]; uniform vec3 uAmb;
@@ -120,8 +120,13 @@ void main(){
   vec3 L = uAmb; for (int i = 0; i < 12; i++) { vec3 d = uLightPos[i] - iPos; L += uLightCol[i] / (dot(d, d) + 3.0); }
   vCol.rgb *= L;
   #endif
-  if (iMisc.w > 0.5) { gl_Position = projectionMatrix * viewMatrix * vec4(iPos + vec3(q.x, 0.0, q.y), 1.0); }
-  else { vec4 mv = viewMatrix * vec4(iPos, 1.0); mv.xy += q; gl_Position = projectionMatrix * mv; }
+  if (iMisc.w > 0.5) { gl_Position = projectionMatrix * viewMatrix * vec4(iPos + vec3(q.x, 0.0, q.y), 1.0); return; }
+  vec4 mv = viewMatrix * vec4(iPos, 1.0), pv = viewMatrix * vec4(iPrev, 1.0); vec2 d = mv.xy - pv.xy; float l = length(d);
+  if (l > 1e-4) {
+    vec2 ax = d / l, nx = vec2(ax.y, -ax.x), p0 = position.xy; p0.y += iSize.w;
+    mv.xyz = (mv.xyz + pv.xyz) * 0.5; mv.xy += nx * p0.x * iSize.x * 0.5 + ax * p0.y * (iSize.y + l) * 0.5;
+  } else mv.xy += q;
+  gl_Position = projectionMatrix * mv;
 }`;
 const SPR_NOISE = `
 float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -183,10 +188,10 @@ class SpriteBatch {
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
-    this.aPos = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); this.aSize = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
+    this.aPos = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); this.aPrev = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); this.aSize = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
     this.aCol = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); this.aMisc = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
-    for (const a of [this.aPos, this.aSize, this.aCol, this.aMisc]) a.setUsage(THREE.DynamicDrawUsage);
-    g.setAttribute('iPos', this.aPos); g.setAttribute('iSize', this.aSize); g.setAttribute('iCol', this.aCol); g.setAttribute('iMisc', this.aMisc);
+    for (const a of [this.aPos, this.aPrev, this.aSize, this.aCol, this.aMisc]) a.setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('iPos', this.aPos); g.setAttribute('iPrev', this.aPrev); g.setAttribute('iSize', this.aSize); g.setAttribute('iCol', this.aCol); g.setAttribute('iMisc', this.aMisc);
     const uniforms = { uTime: SH.uTime };
     if (lit) { uniforms.uLightPos = { value: R.lightPos }; uniforms.uLightCol = { value: R.lightCol }; uniforms.uAmb = { value: new THREE.Vector3(.05, .065, .1) }; }
     const m = new THREE.ShaderMaterial({
@@ -197,15 +202,16 @@ class SpriteBatch {
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = lit ? 3 : 4; this.geo = g;
   }
   begin() { this.n = 0; }
-  push(x, y, z, w, h, rot, anchor, r, g, b, a, type, seed, age, ground) {
+  push(x, y, z, w, h, rot, anchor, r, g, b, a, type, seed, age, ground, px = x, py = y, pz = z) {
     if (this.n >= this.cap) return; const i = this.n++;
+    const Q = this.aPrev.array; Q[i * 3] = px; Q[i * 3 + 1] = py; Q[i * 3 + 2] = pz;
     const P = this.aPos.array, S = this.aSize.array, C = this.aCol.array, M = this.aMisc.array;
     P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; S[i * 4] = w; S[i * 4 + 1] = h; S[i * 4 + 2] = rot; S[i * 4 + 3] = anchor;
     C[i * 4] = r; C[i * 4 + 1] = g; C[i * 4 + 2] = b; C[i * 4 + 3] = a; M[i * 4] = type; M[i * 4 + 1] = seed; M[i * 4 + 2] = age; M[i * 4 + 3] = ground;
   }
   end() {
     this.geo.instanceCount = this.n;
-    for (const a of [this.aPos, this.aSize, this.aCol, this.aMisc]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * a.itemSize); a.needsUpdate = true; }
+    for (const a of [this.aPos, this.aPrev, this.aSize, this.aCol, this.aMisc]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * a.itemSize); a.needsUpdate = true; }
   }
 }
 
@@ -281,6 +287,7 @@ void main(){ float r = length(vUv); float sd = floor(vCol.a) ; float al = fract(
 }
 
 const FX = {
+  frameN: 0,
   add: null, alpha: null, segs: null, decals: null,
   parts: [], smokes: [], flames: [], timed: [], bolts: [], env: false, mA: 0, mAL: 0, mSG: 0, shake: 0, shakeK: 1, shakeX: 0, shakeY: 0, groundAt: () => 0,
 };

@@ -262,7 +262,6 @@ function aimPoint(m, dt, out) {
   pathAt(B, s2, out); out.x += -out.tz * m.lat; out.z += out.tx * m.lat; out.y += m.hitH; return out;
 }
 
-const SPRAY_STRETCH = 1.2;
 const _tv = new THREE.Vector3(), _tq = new THREE.Quaternion(), _tm = new THREE.Matrix4(), _tz = new THREE.Vector3(0, 0, 1), _ts = new THREE.Vector3(1, 1, 1), _ap = { x: 0, y: 0, z: 0, tx: 0, tz: 0 };
 
 class Tower {
@@ -503,7 +502,7 @@ class Tower {
       this.puff += dt * 55 * k;
       while (this.puff > 1) {
         this.puff -= 1; const p = this.puffs[this.pi++ % this.puffs.length], sp = rr(.85, 1.1) * R * 3.3, ox = rr(-d.cone, d.cone) * .75, oy = rr(-d.cone, d.cone) * .35;
-        p.x = tip.x; p.y = tip.y; p.z = tip.z; p.vx = (dx + hz * ox) * sp; p.vy = (dy + oy) * sp; p.vz = (dz - hx * ox) * sp; p.t = 0; p.life = rr(.38, .5); p.s = rr(.25, .4); p.seed = rnd() * 50;
+        p.x = tip.x; p.y = tip.y; p.z = tip.z; p.vx = (dx + hz * ox) * sp; p.vy = (dy + oy) * sp; p.vz = (dz - hx * ox) * sp; p.t = 0; p.life = rr(.38, .5); p.s = rr(.25, .4); p.seed = rnd() * 50; p.ex = p.rx = p.x; p.ey = p.ry = p.y; p.ez = p.rz = p.z; p.f = FX.frameN;
         if (rnd() < .6) { if (ice) fxPart(tip.x, tip.y, tip.z, p.vx * rr(.6, 1), p.vy * rr(.6, 1), p.vz * rr(.6, 1), rr(.4, .7), rr(.04, .07), 1.4, 2.0, 2.8, { drag: 2, grav: 1.5, wob: 1 }); else fxPart(tip.x, tip.y, tip.z, p.vx * rr(.6, 1), p.vy * rr(.6, 1) + .5, p.vz * rr(.6, 1), rr(.3, .5), rr(.05, .08), 2.8, 1.5, .3, { drag: 2, rise: 2 }); }
       }
       for (let i = 1; i <= 5; i++) { const u = i / 5, w = (.35 + u * 1.5) * k; FX.add.push(tip.x + dx * R * .85 * u, tip.y + dy * R * .85 * u + u * .25, tip.z + dz * R * .85 * u, w, w, 0, 0, ice ? .35 : 2.2, ice ? .6 : .95, ice ? 1.3 : .22, (ice ? .2 : .3) * (1 - u * .5) * fl, 2, 0, 0, 0); }
@@ -515,9 +514,9 @@ class Tower {
     for (const p of this.puffs) {
       if (p.t >= p.life) continue; p.t += dt; p.vx *= dr; p.vy = p.vy * dr + (ice ? -.4 : 1.6) * dt; p.vz *= dr; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       const u = Math.min(1, p.t / p.life), w = p.s + u * (ice ? 1.5 : 1.3);
-      const vr = p.vx * _cr.x + p.vz * _cr.z, vu = p.vx * _cu.x + p.vy * _cu.y + p.vz * _cu.z, sl = Math.hypot(vr, vu) * dt * G.speed * SPRAY_STRETCH, rot = sl > .02 ? Math.atan2(-vr, vu) : p.seed, h = w + sl;
-      if (ice) { FX.alpha.push(p.x, p.y, p.z, w, h, rot, 0, .8, .9, 1.0, .6 * (1 - u) * Math.min(1, u * 6), 0, p.seed, u, 0); FX.add.push(p.x, p.y, p.z, w * .8, h * .8, rot, 0, .25, .5, 1.1, .3 * (1 - u), 2, 0, 0, 0); }
-      else FX.add.push(p.x, p.y, p.z, w, h, rot, 0, 2.2, 1.8, 1.4, 1, 3, p.seed, u, 0);
+      if (p.f !== FX.frameN) { p.f = FX.frameN; p.rx = p.ex; p.ry = p.ey; p.rz = p.ez; } p.ex = p.x; p.ey = p.y; p.ez = p.z;
+      if (ice) { FX.alpha.push(p.x, p.y, p.z, w, w, p.seed, 0, .8, .9, 1.0, .6 * (1 - u) * Math.min(1, u * 6), 0, p.seed, u, 0, p.rx, p.ry, p.rz); FX.add.push(p.x, p.y, p.z, w * .8, w * .8, 0, 0, .25, .5, 1.1, .3 * (1 - u), 2, 0, 0, 0, p.rx, p.ry, p.rz); }
+      else FX.add.push(p.x, p.y, p.z, w, w, p.seed, 0, 2.2, 1.8, 1.4, 1, 3, p.seed, u, 0, p.rx, p.ry, p.rz);
     }
     if (k > .5 && this.cool <= 0) {
       this.cool = d.rate; const r2 = R * R, cc = Math.cos(d.cone);
