@@ -1,5 +1,5 @@
 
-const BH = 18, CHUNK = 2, NCH = 18, CELL = 0.5, ROAD_HALF = 1.25, PATH_STEP = 0.3;
+const BH = 18, CHUNK = 1, NCH = 36, CELL = 0.5, ROAD_HALF = 1.25, PATH_STEP = 0.3;
 
 function segDist(px, pz, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;

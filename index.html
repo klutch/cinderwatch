@@ -839,7 +839,7 @@ function updateBiomeLook(dt) {
 }
 
 
-const BH = 18, CHUNK = 2, NCH = 18, CELL = 0.5, ROAD_HALF = 1.25, PATH_STEP = 0.3;
+const BH = 18, CHUNK = 1, NCH = 36, CELL = 0.5, ROAD_HALF = 1.25, PATH_STEP = 0.3;
 
 function segDist(px, pz, ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
@@ -3286,6 +3286,7 @@ class Tower {
     this.scaf = new THREE.Mesh(scaffoldGeo(1.25, Math.min(4.4, bp.mounts.top + .3)), MAT.world); this.scaf.castShadow = true; this.scaf.scale.set(1, .01, 1); this.group.add(this.scaf);
     fxDust(this.x, this.y + .1, this.z, 7, 1.0, { speed: 1.6 });
     sfx('hammer', this.x, this.z, .8, .3);
+    addRipple(this.x, this.z);
   }
   clearModel(keepLights) {
     for (const p of this.pieces) { this.group.remove(p.mesh); p.mesh.geometry.dispose(); } this.pieces.length = 0;
@@ -3312,7 +3313,7 @@ class Tower {
     if (this.kind === 'guard') { this.respawn = .2; }
     this.state = 'active'; this.appear = 0;
     fxDust(this.x, this.y + .2, this.z, 10, 1.3, { speed: 2.2 });
-    sfx('buildDone', this.x, this.z, 1); addRipple(this.x, this.z);
+    sfx('buildDone', this.x, this.z, 1);
     if (this.flame) fxEmbers(this.flame.x, this.flame.y, this.flame.z, 10, .2);
   }
   makeGun() {
@@ -4121,7 +4122,7 @@ function upgradeTower(t, byPlayer) {
   if (!t || t.lvl >= 2 || t.state !== 'active' || G.phase !== 'play') return false; const c = priceOf(t.def, t.lvl + 1); if (G.gold < c) return false;
   G.gold -= c; UI.goldShown = Math.min(UI.goldShown, G.gold); t.upgrade(); t.spent += c; t.lastPaid = c; UI.ping(t.x, t.y, t.z, byPlayer); return true;
 }
-const RIPPLE = { amp: .3, speed: 9, dur: .4, reach: 9 }, RIP = [];
+const RIPPLE = { amp: .6, speed: 18, dur: .4, reach: 9 }, RIP = [];
 let _ripOn = false;
 function addRipple(x, z) { RIP.push({ x, z, t: 0 }); }
 function nearestTile(x, z) { let best = null, bd = 1e9; for (const p of G.B.pieces) if (p.kind === 'chunk') { const d = dist2(p.cx, p.cz, x, z); if (d < bd) { bd = d; best = p; } } return best; }
@@ -6499,6 +6500,7 @@ function audioStep(rdt) {
 function stepPaused(rdt) {
   G.envT += rdt; SH.uTime.value = G.envT;
   rewindFX();
+  updateRipples(rdt);
   envSpray(rdt, G.phase === 'play' || G.phase === 'defeat' || G.phase === 'clear');
   updateFX(rdt, G.envT, true);
   updateCamera(rdt);

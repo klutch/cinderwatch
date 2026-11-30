@@ -121,6 +121,7 @@ function audioStep(rdt) {
 function stepPaused(rdt) {
   G.envT += rdt; SH.uTime.value = G.envT;
   rewindFX();
+  updateRipples(rdt);
   envSpray(rdt, G.phase === 'play' || G.phase === 'defeat' || G.phase === 'clear');
   updateFX(rdt, G.envT, true);
   updateCamera(rdt);

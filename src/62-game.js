@@ -96,7 +96,7 @@ function upgradeTower(t, byPlayer) {
   if (!t || t.lvl >= 2 || t.state !== 'active' || G.phase !== 'play') return false; const c = priceOf(t.def, t.lvl + 1); if (G.gold < c) return false;
   G.gold -= c; UI.goldShown = Math.min(UI.goldShown, G.gold); t.upgrade(); t.spent += c; t.lastPaid = c; UI.ping(t.x, t.y, t.z, byPlayer); return true;
 }
-const RIPPLE = { amp: .3, speed: 9, dur: .4, reach: 9 }, RIP = [];
+const RIPPLE = { amp: .6, speed: 18, dur: .4, reach: 9 }, RIP = [];
 let _ripOn = false;
 function addRipple(x, z) { RIP.push({ x, z, t: 0 }); }
 function nearestTile(x, z) { let best = null, bd = 1e9; for (const p of G.B.pieces) if (p.kind === 'chunk') { const d = dist2(p.cx, p.cz, x, z); if (d < bd) { bd = d; best = p; } } return best; }
