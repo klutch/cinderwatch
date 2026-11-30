@@ -61,6 +61,8 @@ Add `#debug` to the address for a small debug menu: win the level, add gold, unl
 
 Open `index.html`. To rebuild it after changing `src/`, run `python3 tools/build.py`.
 
+`node tools/tower-clips.js` remakes the tower clips in `media/towers/`. You can name towers to only do some, for example `node tools/tower-clips.js archer,ice`. It needs Node 22 or newer, Chrome, and Python with Pillow. Set `CHROME` or `PYTHON` if they aren't found.
+
 ## License
 
 [MIT](LICENSE), as in the original. The build includes [three.js](https://threejs.org) r170, also MIT ([notice](vendor/LICENSE-three.txt)).
