@@ -29,7 +29,7 @@ Fast flaming arrows that hit ground and air monsters. Its range is now longer th
 
 Slow shells that burst and hurt everything nearby. Ground only, and it can't hit monsters right beside it.
 
-![Bombard](media/towers/bombard.webp?v=3)
+![Bombard](media/towers/bombard.webp?v=4)
 
 ### Storm spire
 
