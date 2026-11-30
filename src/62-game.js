@@ -106,15 +106,15 @@ function aiThink(dt) {
   if (G.phase !== 'play' || UI.playerActive()) return;
   AI.think -= dt; if (AI.think > 0) return; AI.think = .5;
   const B = G.B, towers = G.towers.filter(t => t.alive), empty = B.pads.filter(p => !p.tower), N = towers.length;
-  const cnt = { archer: 0, bombard: 0, spire: 0, guard: 0, flame: 0, ice: 0 }; for (const t of towers) cnt[t.kind]++;
-  const ideal = { archer: .3, bombard: .18, spire: .16, guard: .16, flame: .1, ice: .1 };
+  const cnt = { archer: 0, bombard: 0, spire: 0, guard: 0, flame: 0, ice: 0, ballista: 0 }; for (const t of towers) cnt[t.kind]++;
+  const ideal = { archer: .28, bombard: .16, spire: .15, guard: .15, flame: .09, ice: .08, ballista: .09 };
   const lt = G.leakTypes; let air = 0, armor = 0, swarm = 0; for (const ty in lt) { const c = MON[ty].cat; if (c === 'air') air += lt[ty]; else if (c === 'armor') armor += lt[ty]; else if (c === 'swarm') swarm += lt[ty]; }
   const gatePress = sat(G.leaks / 8);
   const opts = [];
   for (const kind of TOWER_KINDS) {
     const def = TOWER[kind];
     let need = ideal[kind] * (N + 1.6) - cnt[kind] + .35;
-    if (kind === 'archer') need += air * .2 + (N === 0 ? 1 : 0); if (kind === 'spire') need += air * .12 + armor * .1; if (kind === 'bombard') need += armor * .08 + swarm * .06 + (N >= 2 && cnt.bombard === 0 ? .5 : 0); if (kind === 'guard') need += swarm * .04 + (N >= 1 && cnt.guard === 0 ? .9 : 0); if (kind === 'flame') need += swarm * .07 + (N >= 3 && cnt.flame === 0 ? .6 : 0); if (kind === 'ice') need += air * .05 + gatePress * .4 + (N >= 4 && cnt.ice === 0 ? .5 : 0);
+    if (kind === 'archer') need += air * .2 + (N === 0 ? 1 : 0); if (kind === 'spire') need += air * .12 + armor * .1; if (kind === 'bombard') need += armor * .08 + swarm * .06 + (N >= 2 && cnt.bombard === 0 ? .5 : 0); if (kind === 'guard') need += swarm * .04 + (N >= 1 && cnt.guard === 0 ? .9 : 0); if (kind === 'flame') need += swarm * .07 + (N >= 3 && cnt.flame === 0 ? .6 : 0); if (kind === 'ice') need += air * .05 + gatePress * .4 + (N >= 4 && cnt.ice === 0 ? .5 : 0); if (kind === 'ballista') need += armor * .1 + (N >= 4 && cnt.ballista === 0 ? .5 : 0);
     if (need <= 0) continue;
     for (const pad of empty) {
       const cov = padCoverage(pad, def.range[0]) / (def.range[0] * 2);
@@ -133,7 +133,7 @@ function aiThink(dt) {
     if (t.state !== 'active' || t.lvl >= 2) continue;
     const c = t.def.cost[t.lvl + 1], use = sat(t.recent / 60);
     let sc = (.5 + use * .9 + (t.lvl === 0 ? .12 : 0)) * (N >= 4 ? 1.25 : .7) * (empty.length === 0 ? 1.6 : 1) * (110 / c);
-    if (t.kind === 'archer') sc *= 1 + air * .06; if (t.kind === 'spire') sc *= 1 + armor * .05;
+    if (t.kind === 'archer') sc *= 1 + air * .06; if (t.kind === 'spire' || t.kind === 'ballista') sc *= 1 + armor * .05;
     opts.push({ sc, cost: c, act: 'up', t });
   }
   if (!opts.length) return;
@@ -160,7 +160,7 @@ function startCrumble() {
   const B = G.B;
   for (const m of G.mons) if (!m.dead) { shatter(e => rigMonster(e), m, [0, 1, 0], { spread: 1.2, life: 1 }); removeMonster(m); }
   for (const f of G.men) if (!f.dead) { f.weapon = KIT.item.blade; shatter(e => rigHuman(KIT.foot, SPEC.foot, e), f, [0, 1, 0], { spread: 1, life: 1 }); f.dead = f.gone = true; f.alive = false; if (f.flame) removeFlame(f.flame); }
-  G.mons.length = 0; G.men.length = 0; G.arrows.length = 0; G.shells.length = 0; G.stuck.length = 0;
+  G.mons.length = 0; G.men.length = 0; G.arrows.length = 0; G.spears.length = 0; G.shells.length = 0; G.stuck.length = 0;
   for (const t of G.towers) {
     t.em.alive = false; LT.emitters[t.idx] = null; removeFlame(t.flame); removeFlame(t.flame2); t.flame = t.flame2 = null; t.archers.length = 0; t.alive = false; t.state = 'gone';
     let best = null, bd = 1e9; for (const p of B.pieces) if (p.kind === 'chunk') { const d = dist2(p.cx, p.cz, t.x, t.z); if (d < bd) { bd = d; best = p; } }

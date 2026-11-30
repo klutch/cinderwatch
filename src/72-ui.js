@@ -177,7 +177,7 @@ const UI = (() => {
   function monName(n, ty) { const nm = MON[ty].name.toLowerCase(); return n === 1 ? 'a ' + nm : n + ' ' + (nm.endsWith('y') ? nm.slice(0, -1) + 'ies' : nm + 's'); }
   function monTraits(d) {
     const out = [], pc = v => Math.round(v * 100) + '%';
-    if (d.fly) out.push('Flies. Bombards and footmen can\'t hit it.');
+    if (d.fly) out.push('Flies. Bombards, ballistas and footmen can\'t hit it.');
     if (d.armor) out.push('Arrows do ' + pc(d.armor) + ' damage.');
     if (d.fireRes) out.push('Fire does ' + pc(1 - d.fireRes) + ' damage.');
     if (d.slowRes) out.push('Slowing works ' + pc(d.slowRes) + ' less.');

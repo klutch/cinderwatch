@@ -57,7 +57,7 @@ function freezeMonster(m, f, t) { slowMonster(m, f, t); m.frzT = Math.max(m.frzT
 function burnMonster(m, dps, t, tower) { m.burnF = Math.max(m.burnF, dps); m.burnT = t; m.burnBy = tower; }
 function hitMonster(m, dmg, kind, dx, dz, tower) {
   if (m.dead || m.hp <= 0) return false;
-  if (m.eth) { if (kind === 'arrow' || kind === 'sword') { if (rnd() < .5) fxTimed(0, m.x + rr(-.2, .2), m.y + m.hitH + rr(-.2, .3), m.z + rr(-.2, .2), .5, .5, .5, .9, 1.8, .7, .18); return false; } dmg *= .5; }
+  if (m.eth) { if (kind === 'arrow' || kind === 'sword' || kind === 'spear') { if (rnd() < .5) fxTimed(0, m.x + rr(-.2, .2), m.y + m.hitH + rr(-.2, .3), m.z + rr(-.2, .2), .5, .5, .5, .9, 1.8, .7, .18); return false; } dmg *= .5; }
   if (kind === 'arrow' && m.def.armor) { dmg *= m.def.armor; if (rnd() < .6) { fxSparks(m.x, m.y + m.hitH, m.z, 3, 3, 2.4, 2.2, 1.6, { size: .05 }); } }
   if ((kind === 'fire' || kind === 'burn') && m.def.fireRes) dmg *= 1 - m.def.fireRes;
   m.hp -= dmg; m.hitAt = G.t; if (kind !== 'burn') { m.flash = 1; m.flinch = m.def.boss ? Math.max(m.flinch, .25) : 1; }

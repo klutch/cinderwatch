@@ -396,6 +396,12 @@ const AU = (function () {
     const h = gn(d), hf = flt(h, 'highpass', 6000); noi(t, 0.45, hf, bufPink); ad(h.gain, t, 0.18, 0.03, 0.38);
     grains(d, t + 0.04, 9, 0.35, 0.12, 0.003, 0.01, 4000, 9000, 6, 1);
   };
+  S.ballista = (d, t, p) => {
+    const b = gn(d), o = osc('sine', 120, t, 0.3, b); sw(o.frequency, t, 150, 45, 0.25); ad(b.gain, t, 0.9, 0.004, 0.28);
+    const tw = gn(d), tf = flt(tw, 'lowpass', 1800), o2 = osc('sawtooth', 240, t, 0.35, tf); sw(o2.frequency, t, 240 + 40 * p, 110, 0.3); ad(tw.gain, t, 0.22, 0.003, 0.3);
+    const n = gn(d), nf = flt(n, 'bandpass', 700, 1.2); noi(t, 0.12, nf); ad(n.gain, t, 0.5, 0.002, 0.1);
+    grains(d, t + 0.15, 6, 0.35, 0.08, 0.006, 0.02, 500, 1400, 5, 2);
+  };
   S.splash = (d, t) => {
     const k = rr(0.85, 1.15);
     const g = gn(d), f = flt(g, 'bandpass', 1300 * k, 0.8); noi(t, 0.4, f); sw(f.frequency, t, 900 * k, 2200 * k, 0.12); ad(g.gain, t, 0.45, 0.012, 0.28);
@@ -436,6 +442,7 @@ const AU = (function () {
     ignite: [S.ignite, 0.15, 0.35, 2, 1.2, 0.7],
     flame: [S.flame, 0.22, 0.3, 1, 0.5, 0.6],
     frost: [S.frost, 0.22, 0.3, 1, 0.5, 0.5],
+    ballista: [S.ballista, 0.1, 0.35, 1, 0.8, 0.8],
     splash: [S.splash, 0.09, 0.3, 0, 0.5, 0.5],
   };
   const CAP = [16, 22, 28, 34];

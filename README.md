@@ -10,7 +10,7 @@ A handful of firelit towers hold the great beacon of a ruined keep against endle
 
 ## What is in it
 
-- **Six towers, three levels each**, raised piece by piece inside scaffolding: archer tower, bombard, storm spire, guard post, flame thrower and ice tower. The flame thrower sets monsters on fire, and they burn for 5 seconds. The ice tower freezes them, slowing them for 5 seconds.
+- **Seven towers, three levels each**, raised piece by piece inside scaffolding: archer tower, bombard, storm spire, guard post, flame thrower, ice tower and ballista. The flame thrower sets monsters on fire, and they burn for 5 seconds. The ice tower freezes them, slowing them for 5 seconds. The ballista fires giant bolts that pierce several monsters and knock them back, and it aims for bosses first.
 - **Twenty kinds of monster**, each with its own model and trick. Skeletons, giant rats, slimes that split, shield-bearing knights and bats are joined by:
   - ghouls that run faster as they are hurt, dire wolves, and cave spiders and scarabs that slip past the guards
   - sappers whose powder keg blows up friend and foe, and wraiths that arrows and swords pass through while they fade
@@ -39,7 +39,7 @@ The game opens paused, with you in command, and pauses again at the start of eac
 | Click or tap an empty pad | Open the build menu |
 | Click or tap a tower | Upgrade or sell |
 | Click a monster | Show its card: health, speed, damage, bounty and special powers; click it or press `Esc` to close |
-| `1` to `6` | Pick a tower kind |
+| `1` to `7` | Pick a tower kind |
 | `U` | Upgrade the hovered or selected tower |
 | `X` | Sell the selected tower (press twice, or click Sell twice, to confirm) |
 | `N` | Call the next wave early |
