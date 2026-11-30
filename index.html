@@ -2957,8 +2957,10 @@ const TOWER = {
   bombard: { name: 'Bombard', short: 'Bombard', icon: 'bombard', cost: [120, 130, 190], range: [7.4, 8.0, 8.6], minRange: 2.3, dmg: [36, 60, 98], splash: [1.55, 1.8, 2.1], rate: [2.9, 2.7, 2.5], air: false, ground: true, light: [50, 62, 80], desc: ['Slow shells that burst.', 'Ground targets only.'] },
   spire: { name: 'Storm spire', short: 'Spire', icon: 'spire', cost: [110, 120, 180], range: [5.5, 6.0, 6.5], dmg: [17, 25, 35], jumps: [3, 4, 6], rate: [2.3, 2.1, 1.9], slow: [.36, .42, .48], slowT: [1.3, 1.5, 1.7], air: true, ground: true, light: [16, 20, 26], desc: ['Chain lightning that slows.', 'Can hit flyers.'] },
   guard: { name: 'Guard post', short: 'Guards', icon: 'guard', cost: [80, 90, 150], range: [3.4, 3.7, 4.0], n: [2, 3, 3], hp: [62, 90, 135], dmg: [7, 10, 15], rate: [7, 6, 5], air: false, ground: true, light: [55, 70, 90], desc: ['Footmen who block', 'and duel on the road.'] },
+  // dmg and burn are per second; cone is the half-angle of the spray
+  flame: { name: 'Flame thrower', short: 'Flamer', icon: 'flamer', cost: [100, 110, 170], range: [4.4, 4.7, 5.0], dmg: [14, 20, 30], burn: [6, 9, 13], burnT: 5, cone: .5, rate: .25, air: true, ground: true, light: [60, 75, 95], desc: ['Sprays fire at anything near.', 'Burns for 5 seconds.'] },
 };
-const TOWER_KINDS = ['archer', 'bombard', 'spire', 'guard'];
+const TOWER_KINDS = ['archer', 'bombard', 'spire', 'guard', 'flame'];
 
 function blueprint(kind, lvl) {
   const pieces = [], mounts = {};
@@ -3055,6 +3057,32 @@ function blueprint(kind, lvl) {
     if (lvl >= 1) piece('bands', 2, S => { for (const u of lvl === 2 ? [.3, .58, .82] : [.4, .75]) S.cyl(lerp(.62, .32, u) + .03, .09, 0, .42 + u * (H - .42), 0, cu, { n: 4, l: L_METAL, r: [0, PI / 4, 0], rough: .45 }); });
     piece('claws', 3, S => { for (let k = 0; k < 4; k++) { const a = k * HPI + PI / 4, cs = Math.cos(a), sn = Math.sin(a); S.seg([cs * .22, H - .12, sn * .22], [cs * .46, H + .26, sn * .46], .06, .045, basL, { l: L_ROCK, n: 4 }); S.seg([cs * .46, H + .26, sn * .46], [cs * .26, H + .74, sn * .26], .045, .012, lvl ? cu : basL, { l: lvl ? L_METAL : L_ROCK, n: 4 }); } S.cyl(.34, .12, 0, H - .02, 0, basL, { n: 4, l: L_ROCK, r: [0, PI / 4, 0] }); });
     mounts.crystal = [0, H + .42, 0]; mounts.crystalS = [.2, .24, .29][lvl]; mounts.shards = [0, 2, 4][lvl]; mounts.rings = lvl === 2; mounts.top = H + 1.2; mounts.flame = null; mounts.lightAt = [0, H + .45, 0];
+  } else if (kind === 'flame') {
+    const Rr = [.82, .9, .98][lvl], H = [1.3, 1.75, 2.2][lvl], rAt = y => Rr * lerp(1, .82, y / H);
+    piece('plinth', 0, S => { S.box(1.9, .24, 1.9, 0, .12, 0, sdk, { l: L_MASON }); if (lvl === 2) S.box(1.62, .16, 1.62, 0, .32, 0, sl, { l: L_MASON }); });
+    piece('furnace', 1, S => {
+      S.cyl(Rr, H, 0, H / 2, 0, st, { n: 8, l: L_MASON, rt: .82, jit: .03 });
+      S.box(.5, .38, .1, 0, .46, Rr * .93, COL.black, { jit: 0 }); S.box(.4, .26, .04, 0, .44, Rr * .96, COL.ember, { emis: .9, jit: 0 });
+      for (let k = 0; k < 4; k++) S.box(.045, .34, .05, -.15 + k * .1, .45, Rr * 1.0, iron, { l: L_METAL });
+      S.box(.6, .07, .12, 0, .68, Rr * .97, iron, { l: L_METAL });
+    });
+    piece('hoops', 2, S => { for (let c = 0; c <= lvl; c++) { const y = .3 + (c + .6) * (H - .5) / (lvl + 1.2); S.cyl(rAt(y) + .025, .08, 0, y, 0, iron, { n: 8, l: L_METAL, rough: .55 }); } });
+    const tanks = [[[-Rr - .28, -.25]], [[-Rr - .28, -.25], [Rr + .28, -.25]], [[-Rr - .28, -.25], [Rr + .28, -.25], [0, -Rr - .3]]][lvl];
+    piece('tanks', 3, S => {
+      for (const [x, z] of tanks) {
+        PROP.barrel(S, x, .24, z, .95, rng); const ty = .24 + .54 * .95, wx = x * .72, wz = z * .72;
+        S.seg([x, ty - .04, z], [x, H * .72, z], .04, .04, iron, { l: L_METAL, n: 4 }); S.seg([x, H * .72, z], [wx, H * .82, wz], .04, .04, iron, { l: L_METAL, n: 4 });
+        S.cyl(.06, .08, x, ty + .02, z, COL.bronze, { n: 6, l: L_METAL });
+      }
+    });
+    const cx = -rAt(H) * .5, cz = -rAt(H) * .45, ch = .45 + lvl * .15;
+    piece('deck', 4, S => {
+      S.cyl(rAt(H) + .1, .14, 0, H + .02, 0, sl, { n: 8, l: L_MASON }); S.cyl(rAt(H) * .7, .05, 0, H + .1, 0, iron, { n: 8, l: L_METAL, rough: .5 });
+      S.cyl(.12, ch, cx, H + ch / 2, cz, sdk, { n: 6, l: L_MASON, rt: .85 }); S.cyl(.15, .07, cx, H + ch, cz, iron, { n: 6, l: L_METAL });
+      if (lvl >= 1) for (let k = 0; k < 8; k++) { if (k === 2) continue; const a = (k + .5) / 8 * TAU; S.box(.26, .2 + lvl * .06, .12, Math.cos(a) * (rAt(H) + .02), H + .18, Math.sin(a) * (rAt(H) + .02), lvl === 2 && (k & 1) ? iron : mixC(sdk, sl, rng()), { l: lvl === 2 && (k & 1) ? L_METAL : L_MASON, r: [0, -a + HPI, 0] }); }
+    });
+    mounts.flame = [cx, H + ch + .06, cz]; mounts.flameSize = .2 + lvl * .04; mounts.top = H + 1.1;
+    mounts.turret = [0, H + .12, .05]; mounts.nozLen = [.8, .95, 1.1][lvl]; mounts.nozR = [.1, .12, .14][lvl];
   } else {
     const W = [1.5, 1.7, 1.9][lvl], D = [1.3, 1.4, 1.5][lvl], wh = [1.05, 1.25, 1.5][lvl], stoneWalls = lvl === 2;
     piece('floor', 0, S => { S.box(W + .5, .16, D + .7, 0, .08, .1, sdk, { l: L_MASON }); S.box(.7, .1, .4, 0, .05, D / 2 + .55, st, { l: L_MASON }); });
@@ -3120,7 +3148,7 @@ class Tower {
     this.pieces = []; this.staticMesh = null; this.scaf = null; this.flame = null; this.flame2 = null; this.archers = []; this.men = []; this.respawn = 0;
     this.em = { x: this.x, y: this.y + 3, z: this.z, r: 1, g: .56, b: .26, I: 0, range: 13, on: 0, alive: true, seed: rnd() * 50, spot: kind !== 'spire', dx: this.sn, dz: this.cs, fl: 1, _spot: 0 };
     LT.emitters[idx] = this.em; pad.tower = this;
-    this.gunYaw = 0; this.recoil = 0; this.charge = 0; this.spin = rnd() * 6; this.hover = 0; this.appear = 0;
+    this.gunYaw = 0; this.gunPitch = 0; this.spray = 0; this.puff = 0; this.recoil = 0; this.charge = 0; this.spin = rnd() * 6; this.hover = 0; this.appear = 0;
     this.begin();
   }
   get range() { return this.def.range[this.lvl]; }
@@ -3140,8 +3168,8 @@ class Tower {
   }
   clearModel(keepLights) {
     for (const p of this.pieces) { this.group.remove(p.mesh); p.mesh.geometry.dispose(); } this.pieces.length = 0;
-    for (const k of ['staticMesh', 'scaf', 'carriage', 'crystal']) if (this[k]) { this.group.remove(this[k]); this[k].traverse(o => { if (o.geometry) o.geometry.dispose(); }); this[k] = null; }
-    this.barrel = null; this.shards = null; this.ringG = null;
+    for (const k of ['staticMesh', 'scaf', 'carriage', 'crystal', 'turret']) if (this[k]) { this.group.remove(this[k]); this[k].traverse(o => { if (o.geometry) o.geometry.dispose(); }); this[k] = null; }
+    this.barrel = null; this.noz = null; this.shards = null; this.ringG = null; this.spray = 0;
     removeFlame(this.flame); removeFlame(this.flame2); this.flame = this.flame2 = null; this.em.on = keepLights ? this.em.on * .4 : 0;
     this.archers.length = 0;
   }
@@ -3158,6 +3186,7 @@ class Tower {
     if (this.kind === 'archer') mt.archers.forEach((a, i) => this.archers.push({ l: a, yaw: this.yaw, draw: 0, cool: .4 + i * .3, e: { scale: .82, ph: 0, mv: 0, atk: -1, bow: true, draw: 0, pitch: 0, tint: [1, .9, .7], x: 0, y: 0, z: 0, yaw: 0, flash: 0 } }));
     if (this.kind === 'bombard') this.makeGun();
     if (this.kind === 'spire') this.makeCrystal();
+    if (this.kind === 'flame') { this.makeNozzle(); this.lx = this.em.x; this.ly = this.em.y; this.lz = this.em.z; }
     if (this.kind === 'guard') { this.respawn = .2; }
     this.state = 'active'; this.appear = 0;
     fxDust(this.x, this.y + .2, this.z, 10, 1.3, { speed: 2.2 });
@@ -3184,6 +3213,18 @@ class Tower {
     for (let i = 0; i < mt.shards; i++) { const s = new THREE.Mesh(mk(.07, .16), this.cmat); this.crystal.add(s); this.shards.push(s); }
     if (mt.rings) { const S = new Soup(); for (let k = 0; k < 7; k++) { if (k === 3) continue; const a = k / 7 * TAU; S.box(.5, .16, .2, Math.cos(a) * 1.0, 0, Math.sin(a) * 1.0, COL.basaltL, { l: L_ROCK, r: [0, -a + HPI, 0] }); } this.ringG = new THREE.Mesh(S.build(), MAT.world); this.ringG.castShadow = true; this.ringG.position.y = -1.25; this.crystal.add(this.ringG); }
     this.group.add(this.crystal);
+  }
+  makeNozzle() {
+    const mt = this.mounts, L = mt.nozLen, r = mt.nozR, S = new Soup();
+    S.cyl(.3, .14, 0, .07, 0, COL.iron, { n: 8, l: L_METAL, rough: .5 }); S.cyl(.16, .2, 0, .24, 0, COL.iron, { n: 6, l: L_METAL });
+    S.sph(.2, 0, .32, -.3, COL.bronze, { l: L_METAL, w: 8, h: 5, rough: .4 }); S.seg([0, .32, -.12], [0, .36, .05], .04, .04, COL.iron, { l: L_METAL, n: 4 });
+    this.turret = new THREE.Mesh(S.build(), MAT.world); this.turret.castShadow = this.turret.receiveShadow = true; this.turret.position.set(mt.turret[0], mt.turret[1], mt.turret[2]); this.group.add(this.turret);
+    const N = new Soup(), o = () => ({ n: 8, l: L_METAL, r: [HPI, 0, 0], rough: .42 });
+    N.cyl(r, L, 0, 0, L / 2 - .12, COL.iron, Object.assign(o(), { rt: .6 })); N.cyl(r * .8, .1, 0, 0, L - .14, COL.bronze, o()); N.cyl(r * .45, .03, 0, 0, L - .085, COL.black, Object.assign(o(), { jit: 0 }));
+    for (const z of [.05, L * .45]) N.cyl(r * 1.12 - z * .04, .06, 0, 0, z, mulC(COL.iron, .8), o());
+    this.noz = new THREE.Mesh(N.build(), MAT.world); this.noz.castShadow = true; this.noz.position.set(0, .38, .05); this.turret.add(this.noz);
+    this.gunYaw = this.yaw; this.gunPitch = 0;
+    if (!this.puffs) { this.puffs = []; for (let i = 0; i < 40; i++) this.puffs.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 1, life: 1, s: 0, seed: 0 }); this.pi = 0; }
   }
   upgrade() { if (this.lvl >= 2 || this.state !== 'active') return false; this.lvl++; this.spent += this.def.cost[this.lvl]; for (const m of this.men) m.lvlUp = true; this.begin(); return true; }
   sell() {
@@ -3218,6 +3259,7 @@ class Tower {
     if (this.kind === 'archer') this.updArcher(dt, d, lvl);
     else if (this.kind === 'bombard') this.updBombard(dt, d, lvl);
     else if (this.kind === 'spire') this.updSpire(dt, d, lvl);
+    else if (this.kind === 'flame') this.updFlame(dt, d, lvl);
     else this.updGuard(dt, d, lvl);
     TOWER_STUN = false;
   }
@@ -3292,6 +3334,49 @@ class Tower {
       }
       lightFlash(tgt.x, tgt.y + 1.2, tgt.z, 0x9fd0ff, 520, .22, 16); lightFlash(cp.x, cp.y, cp.z, 0x9fd0ff, 300, .18, 12);
       sfx('zap', this.x, this.z, 1, lvl / 2); FX.shake = Math.min(1, FX.shake + .08);
+    }
+  }
+  updFlame(dt, d, lvl) {
+    const R = d.range[lvl], tgt = findTarget(this.x, this.z, R, d.air, d.ground), mt = this.mounts;
+    let want = this.yaw + Math.sin(G.t * .3 + this.idx) * .7, pw = 0, aim = false;
+    this.turret.updateMatrixWorld(true); const tip = _tv.set(0, 0, mt.nozLen - .1).applyMatrix4(this.noz.matrixWorld);
+    if (tgt) {
+      want = Math.atan2(tgt.x - this.x, tgt.z - this.z); aim = Math.abs(angDiff(this.gunYaw, want)) < .35;
+      pw = clamp(Math.atan2(tgt.y + tgt.hitH * .5 - tip.y, Math.max(.5, Math.hypot(tgt.x - tip.x, tgt.z - tip.z) * .8)), -.6, .7);
+    }
+    this.gunYaw = angDamp(this.gunYaw, want, tgt ? 7 : 1.2, dt); this.gunPitch = damp(this.gunPitch, pw, 5, dt);
+    this.turret.rotation.y = this.gunYaw - this.yaw; this.noz.rotation.x = -this.gunPitch;
+    const was = this.spray; this.spray = aim ? Math.min(1, this.spray + dt * 6) : Math.max(0, this.spray - dt * 4);
+    const k = this.spray, cp = Math.cos(this.gunPitch), hx = Math.sin(this.gunYaw), hz = Math.cos(this.gunYaw), dx = hx * cp, dy = Math.sin(this.gunPitch), dz = hz * cp;
+    FX.add.push(tip.x, tip.y, tip.z, .16, .16, 0, 0, .6, .9, 2.2, .5 + .3 * Math.sin(G.t * 23 + this.idx), 0, 0, 0, 0);
+    if (was <= .05 && k > .05) sfx('ignite', this.x, this.z, .5, rnd());
+    if (k > .02) {
+      const fl = .8 + .2 * Math.sin(G.t * 31 + this.idx * 3);
+      this.puff += dt * 55 * k;
+      while (this.puff > 1) {
+        this.puff -= 1; const p = this.puffs[this.pi++ % this.puffs.length], sp = rr(.85, 1.1) * R * 3.3, ox = rr(-d.cone, d.cone) * .75, oy = rr(-d.cone, d.cone) * .35;
+        p.x = tip.x; p.y = tip.y; p.z = tip.z; p.vx = (dx + hz * ox) * sp; p.vy = (dy + oy) * sp; p.vz = (dz - hx * ox) * sp; p.t = 0; p.life = rr(.38, .5); p.s = rr(.25, .4); p.seed = rnd() * 50;
+        if (rnd() < .6) fxPart(tip.x, tip.y, tip.z, p.vx * rr(.6, 1), p.vy * rr(.6, 1) + .5, p.vz * rr(.6, 1), rr(.3, .5), rr(.05, .08), 2.8, 1.5, .3, { drag: 2, rise: 2 });
+      }
+      for (let i = 1; i <= 5; i++) { const u = i / 5, w = (.35 + u * 1.5) * k; FX.add.push(tip.x + dx * R * .85 * u, tip.y + dy * R * .85 * u + u * .25, tip.z + dz * R * .85 * u, w, w, 0, 0, 2.2, .95, .22, .3 * (1 - u * .5) * fl, 2, 0, 0, 0); }
+      if (rnd() < dt * 10 * k) fxSmoke(tip.x + dx * R * .8, tip.y + dy * R * .8 + .3, tip.z + dz * R * .8, rr(-.3, .3), rr(.6, 1.2), rr(-.3, .3), rr(.8, 1.4), .3, .6, .16, .14, .13, .35, { drag: 1.2, rise: .3 });
+      this.em.I = d.light[lvl] + 170 * k * fl; this.em.x = lerp(this.lx, tip.x + dx * R * .5, k); this.em.y = lerp(this.ly, tip.y + .3, k); this.em.z = lerp(this.lz, tip.z + dz * R * .5, k);
+      this.em.dx = hx; this.em.dz = hz;
+    } else { this.em.I = d.light[lvl]; this.em.x = this.lx; this.em.y = this.ly; this.em.z = this.lz; }
+    const dr = Math.exp(-2.4 * dt);
+    for (const p of this.puffs) {
+      if (p.t >= p.life) continue; p.t += dt; p.vx *= dr; p.vy = p.vy * dr + 1.6 * dt; p.vz *= dr; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      const u = Math.min(1, p.t / p.life), w = p.s + u * 1.3; FX.add.push(p.x, p.y, p.z, w, w, p.seed, 0, 2.2, 1.8, 1.4, 1, 3, p.seed, u, 0);
+    }
+    if (k > .5 && this.cool <= 0) {
+      this.cool = d.rate; const r2 = R * R, cc = Math.cos(d.cone);
+      for (const m of G.mons) {
+        if (m.dead || m.hp <= 0 || !m.vis || m.dying) continue; if (m.fly ? !d.air : !d.ground) continue;
+        const ex = m.x - this.x, ez = m.z - this.z, l2 = ex * ex + ez * ez; if (l2 > r2) continue;
+        const l = Math.sqrt(l2) || 1; if (ex * hx + ez * hz + m.rad < cc * l) continue;
+        burnMonster(m, d.burn[lvl], d.burnT, this); hitMonster(m, d.dmg[lvl] * d.rate, 'fire', ex / l, ez / l, this);
+      }
+      sfx('flame', this.x, this.z, .7, lvl / 2);
     }
   }
   updGuard(dt, d, lvl) {
@@ -3390,7 +3475,7 @@ const MON = {
   ogre: { name: 'Ogre', tip: 'Smashes footmen aside.', hp: 1400, spd: .8, rad: 1.0, mass: 46, bounty: 200, lives: 5, hitH: 1.9, top: 3.4, dmg: 52, atkT: 1.8, eye: [4.5, 2.2, .3], scale: 2.6, boss: true, death: 'flesh', blade: true, cat: 'armor' },
   jotun: { name: 'Frost Jotun', tip: 'Its stomp freezes nearby towers.', hp: 1150, spd: .8, rad: 1.0, mass: 46, bounty: 200, lives: 5, hitH: 1.9, top: 3.6, dmg: 52, atkT: 1.8, eye: [.8, 2.4, 4], scale: 2.75, boss: true, stomp: { every: 10, r: 5.2, stun: 1.8 }, death: 'flesh', blade: true, cat: 'armor', tint: [1.0, 1.25, 3.4] },
   queen: { name: 'Brood Queen', tip: 'Keeps hatching spiders.', hp: 1150, spd: .85, rad: 1.1, mass: 40, bounty: 200, lives: 5, hitH: 1.0, top: 2.0, dmg: 40, atkT: 1.5, eye: [3.8, .3, .9], scale: 4.2, boss: true, summon: { type: 'spider', n: 2, every: 8, max: 99, hp: 1 }, death: 'bug', cat: 'armor', tint: [.85, .55, 1.0] },
-  colossus: { name: 'Magma Colossus', tip: 'Speeds up when it is nearly dead.', hp: 1250, spd: .7, rad: 1.05, mass: 60, bounty: 200, lives: 5, hitH: 2.2, top: 4.3, dmg: 60, atkT: 2.0, eye: [4, 1.6, .3], scale: 3.0, boss: true, armor: .85, slowRes: .3, enrage: [.3, 1.25], death: 'rock', cat: 'armor', tint: [1.5, .5, .26] },
+  colossus: { name: 'Magma Colossus', tip: 'Speeds up when it is nearly dead.', hp: 1250, spd: .7, rad: 1.05, mass: 60, bounty: 200, lives: 5, hitH: 2.2, top: 4.3, dmg: 60, atkT: 2.0, eye: [4, 1.6, .3], scale: 3.0, boss: true, armor: .85, slowRes: .3, enrage: [.3, 1.25], fireRes: .7, death: 'rock', cat: 'armor', tint: [1.5, .5, .26] },
   king: { name: 'The Buried King', tip: 'Summons mummies to walk with him.', hp: 1250, spd: .86, rad: .92, mass: 40, bounty: 200, lives: 5, hitH: 2.2, top: 4.2, dmg: 46, atkT: 1.7, eye: [.6, 3.0, 2.6], scale: 2.7, boss: true, summon: { type: 'mummy', n: 1, every: 9, max: 99, hp: .7 }, death: 'bones', blade: true, cat: 'armor', tint: [1.2, 1.0, .55] },
 };
 
@@ -3398,7 +3483,7 @@ function spawnMonster(type, o = {}) {
   const B = G.B, def = MON[type], hpMul = o.hpMul || 1, bt = B.bio.tints;
   const m = {
     type, def, hp: def.hp * hpMul, maxHp: def.hp * hpMul, s: o.s === undefined ? .7 + rnd() * .5 : o.s, lat: o.lat === undefined ? rr(-.85, .85) : o.lat,
-    x: 0, y: 0, z: 0, yaw: 0, ph: rnd() * 6, mv: 1, vf: def.spd, spdNow: def.spd, spdMul: rr(.93, 1.07) * (o.spdMul || 1), slowT: 0, slowF: 0,
+    x: 0, y: 0, z: 0, yaw: 0, ph: rnd() * 6, mv: 1, vf: def.spd, spdNow: def.spd, spdMul: rr(.93, 1.07) * (o.spdMul || 1), slowT: 0, slowF: 0, burnT: 0, burnF: 0, burnBy: null,
     flash: 0, flinch: 0, atk: -1, cd: rr(.1, .5), foe: null, prog: 0, vis: false, dead: false, dying: 0, ks: 0, kl: 0, hop: rnd(), rad: def.rad * (o.radMul || 1), mass: def.mass,
     hitH: def.hitH, scale: def.scale * rr(.95, 1.05), fly: !!def.fly, torch: false, flame: null, tint: (bt && bt[type]) || def.tint || null, men: 0, struck: false, step: 0, alive: true, lI: 0, lx: 0, ly: 0, lz: 0, lseed: rnd() * 9, vx: 0, vz: 0, pop: o.pop || 0,
     haste: 0, hitAt: -9, beat: rnd() * 6, eth: false, gT: rnd() * 4, cast: 0, sumN: 0, sumT: def.summon ? def.summon.every * rr(.45, .7) : 0, stT: def.stomp ? def.stomp.every * .6 : 0, rage: false,
@@ -3418,11 +3503,13 @@ function spawnMonster(type, o = {}) {
 function removeMonster(m) { m.dead = true; m.alive = false; if (m.flame) { removeFlame(m.flame); m.flame = null; } if (m.foe) { m.foe = null; } }
 
 function slowMonster(m, f, t) { if (m.def.boss) { f *= .4; t *= .6; } if (m.def.slowRes) f *= 1 - m.def.slowRes; m.slowF = Math.max(m.slowF, f); m.slowT = Math.max(m.slowT, t); }
+function burnMonster(m, dps, t, tower) { m.burnF = Math.max(m.burnF, dps); m.burnT = t; m.burnBy = tower; }
 function hitMonster(m, dmg, kind, dx, dz, tower) {
   if (m.dead || m.hp <= 0) return false;
   if (m.eth) { if (kind === 'arrow' || kind === 'sword') { if (rnd() < .5) fxTimed(0, m.x + rr(-.2, .2), m.y + m.hitH + rr(-.2, .3), m.z + rr(-.2, .2), .5, .5, .5, .9, 1.8, .7, .18); return false; } dmg *= .5; }
   if (kind === 'arrow' && m.def.armor) { dmg *= m.def.armor; if (rnd() < .6) { fxSparks(m.x, m.y + m.hitH, m.z, 3, 3, 2.4, 2.2, 1.6, { size: .05 }); } }
-  m.hp -= dmg; m.flash = 1; m.flinch = m.def.boss ? Math.max(m.flinch, .25) : 1; m.hitAt = G.t;
+  if ((kind === 'fire' || kind === 'burn') && m.def.fireRes) dmg *= 1 - m.def.fireRes;
+  m.hp -= dmg; m.hitAt = G.t; if (kind !== 'burn') { m.flash = 1; m.flinch = m.def.boss ? Math.max(m.flinch, .25) : 1; }
   const kb = (kind === 'blast' ? 2.6 : kind === 'sword' ? 1.3 : kind === 'arrow' ? .7 : .2) / Math.sqrt(m.mass);
   if (!m.fly && (dx || dz)) { const p = pathAt(G.B, m.s, _ap); m.ks += (dx * p.tx + dz * p.tz) * kb; m.kl += (-dx * p.tz + dz * p.tx) * kb; }
   if (tower) { tower.dealt += dmg; tower.recent += dmg; }
@@ -3519,6 +3606,7 @@ function drawMonster(m, t) {
   else if (ty === 'necro' || ty === 'queen' || ty === 'king') { if (m.cast > 0) { const g = ty === 'necro' ? [.4, 1.6, .6] : ty === 'queen' ? [1.2, .5, 1.6] : [.4, 1.5, 1.3]; FX.add.push(m.x, m.y + m.hitH * 1.6, m.z, 3.2 * m.cast * sc, 3.2 * m.cast * sc, 0, 0, g[0], g[1], g[2], .28 * m.cast, 2, 0, 0, 0); } }
   else if (ty === 'colossus' && rnd() < (m.rage ? .5 : .12)) fxPart(m.x + rr(-.7, .7), m.y + rr(.6, 3), m.z + rr(-.7, .7), rr(-.3, .3), rr(.6, 1.8), rr(-.3, .3), rr(.6, 1.2), rr(.05, .08), 2.6, .9, .15, { drag: .3, wob: 1, rise: .3 });
   if (m.torch && m.flame) { const p = RIGOUT.torch; m.flame.x = p.x; m.flame.y = p.y; m.flame.z = p.z; m.lx = p.x; m.ly = p.y + .2; m.lz = p.z; }
+  if (m.burnT > 0) { const bk = Math.min(1, m.burnT), rs = m.rad; FX.add.push(m.x, m.y + m.hitH, m.z, rs * 4 + .4, rs * 4 + .4, 0, 0, 1.2, .5, .12, .3 * bk * tw, 2, 0, 0, 0); if (rnd() < (.45 + rs) * bk) fxPart(m.x + rr(-rs, rs), m.y + rr(.05, Math.max(.3, m.hitH * 1.6)), m.z + rr(-rs, rs), rr(-.2, .2), rr(.8, 1.6), rr(-.2, .2), rr(.3, .55), rr(.08, .14) * (.6 + rs), 2.8, 1.4, .3, { drag: 1, rise: 1.2 }); }
   if (m.slowT > 0 && rnd() < .2) { const a = rnd() * TAU; fxBolt([m.x, m.y + m.hitH, m.z], [m.x + Math.cos(a) * m.rad * 1.4, m.y + m.hitH + rr(-.3, .4), m.z + Math.sin(a) * m.rad * 1.4], .08, [.4, .65, 1.3], .028); }
   if (m.vis || m.fly) G.hbars.push({ x: m.x, y: m.y + m.def.top * sc / m.def.scale + .22, z: m.z, f: sat(m.hp / m.maxHp), boss: !!m.def.boss, man: false, name: m.def.boss ? m.def.name : null });
 }
@@ -3618,6 +3706,7 @@ function updateUnits(dt) {
     if (m.dead) continue;
     m.flash = Math.max(0, m.flash - dt * 7); m.flinch = Math.max(0, m.flinch - dt * 4.2);
     if (m.slowT > 0) { m.slowT -= dt; if (m.slowT <= 0) m.slowF = 0; }
+    if (m.burnT > 0 && !m.dying) { m.burnT -= dt; if (m.burnT <= 0) { m.burnF = 0; m.burnBy = null; } else if (hitMonster(m, m.burnF * dt, 'burn', 0, 0, m.burnBy && m.burnBy.alive ? m.burnBy : null)) continue; }
     if (m.fly) { updateBat(m, dt); continue; }
     const def = m.def, maxLat = Math.max(0, maxLatBase - m.rad * .7);
     if (m.dying > 0) {
@@ -3846,15 +3935,15 @@ function aiThink(dt) {
   if (G.phase !== 'play' || UI.playerActive()) return;
   AI.think -= dt; if (AI.think > 0) return; AI.think = .5;
   const B = G.B, towers = G.towers.filter(t => t.alive), empty = B.pads.filter(p => !p.tower), N = towers.length;
-  const cnt = { archer: 0, bombard: 0, spire: 0, guard: 0 }; for (const t of towers) cnt[t.kind]++;
-  const ideal = { archer: .36, bombard: .22, spire: .2, guard: .22 };
+  const cnt = { archer: 0, bombard: 0, spire: 0, guard: 0, flame: 0 }; for (const t of towers) cnt[t.kind]++;
+  const ideal = { archer: .32, bombard: .2, spire: .18, guard: .18, flame: .12 };
   const lt = G.leakTypes; let air = 0, armor = 0, swarm = 0; for (const ty in lt) { const c = MON[ty].cat; if (c === 'air') air += lt[ty]; else if (c === 'armor') armor += lt[ty]; else if (c === 'swarm') swarm += lt[ty]; }
   const gatePress = sat(G.leaks / 8);
   const opts = [];
   for (const kind of TOWER_KINDS) {
     const def = TOWER[kind];
     let need = ideal[kind] * (N + 1.6) - cnt[kind] + .35;
-    if (kind === 'archer') need += air * .2 + (N === 0 ? 1 : 0); if (kind === 'spire') need += air * .12 + armor * .1; if (kind === 'bombard') need += armor * .08 + swarm * .06 + (N >= 2 && cnt.bombard === 0 ? .5 : 0); if (kind === 'guard') need += swarm * .04 + (N >= 1 && cnt.guard === 0 ? .9 : 0);
+    if (kind === 'archer') need += air * .2 + (N === 0 ? 1 : 0); if (kind === 'spire') need += air * .12 + armor * .1; if (kind === 'bombard') need += armor * .08 + swarm * .06 + (N >= 2 && cnt.bombard === 0 ? .5 : 0); if (kind === 'guard') need += swarm * .04 + (N >= 1 && cnt.guard === 0 ? .9 : 0); if (kind === 'flame') need += swarm * .07 + (N >= 3 && cnt.flame === 0 ? .6 : 0);
     if (need <= 0) continue;
     for (const pad of empty) {
       const cov = padCoverage(pad, def.range[0]) / (def.range[0] * 2);
@@ -3863,7 +3952,7 @@ function aiThink(dt) {
       if (N < 2) sc *= 1 - Math.abs(rel - .42) * .9;
       sc *= 1 + gatePress * (rel - .5) * .8;
       let syn = 0;
-      for (const t of towers) { const d = Math.hypot(t.x - pad.x, t.z - pad.z); if (kind === 'guard' && t.kind !== 'guard' && d < t.range + 1.5) syn += .16; if (kind !== 'guard' && t.kind === 'guard' && d < def.range[0] + 1) syn += .2; if (t.kind === kind && d < 6) syn -= .12; }
+      for (const t of towers) { const d = Math.hypot(t.x - pad.x, t.z - pad.z); if (kind === 'guard' && t.kind !== 'guard' && d < t.range + 1.5) syn += .16; if (kind !== 'guard' && t.kind === 'guard' && d < def.range[0] + 1) syn += kind === 'flame' ? .35 : .2; if (t.kind === kind && d < 6) syn -= .12; }
       if (kind === 'guard') { sc *= .8 + .5 * rel; for (const t of towers) if (t.kind === 'guard' && Math.abs(t.pad.s - pad.s) < 9) syn -= .5; }
       sc *= 1 + syn;
       opts.push({ sc, cost: def.cost[0], act: 'build', kind, pad });
@@ -4320,6 +4409,21 @@ const PX = (() => {
       '.o...sscs....',
       '......ss.....',
     ],
+    flamer: [
+      '.......d.d...',
+      '......dEd.d..',
+      '.....dEEEdEd.',
+      '....dEYYEEEd.',
+      '...dEYYYYEd..',
+      '..sSYYYYEEd..',
+      '.sSSSYYEEd...',
+      'sSSkSSEed....',
+      'SSkkSSse.....',
+      '.ssSSs.......',
+      '..WWww.......',
+      '.WWwwww......',
+      'kkkkkkkk.....',
+    ],
     upgrade: [
       '....Y....',
       '...YGG...',
@@ -4516,7 +4620,7 @@ const UI = (() => {
       if (PAN[e.code] && !e.ctrlKey && !e.metaKey && !e.altKey) { U.keys.add(e.code); e.preventDefault(); }
       if (e.repeat) return; audioGesture(); U.keepAwake(); U.touch = false;
       const k = e.key;
-      if (k >= '1' && k <= '4') { pickKind(TOWER_KINDS[+k - 1]); e.preventDefault(); }
+      if (k >= '1' && k <= '' + TOWER_KINDS.length) { pickKind(TOWER_KINDS[+k - 1]); e.preventDefault(); }
       else if (k === ' ') { togglePause(); e.preventDefault(); }
       else if (k === 'n' || k === 'N') { callWave(); }
       else if (k === 'Escape') { U.closeMenu(); U.mon = null; }
@@ -4605,8 +4709,9 @@ const UI = (() => {
   function monName(n, ty) { const nm = MON[ty].name.toLowerCase(); return n === 1 ? 'a ' + nm : n + ' ' + (nm.endsWith('y') ? nm.slice(0, -1) + 'ies' : nm + 's'); }
   function monTraits(d) {
     const out = [], pc = v => Math.round(v * 100) + '%';
-    if (d.fly) out.push('Flies. Only archers and spires can hit it.');
+    if (d.fly) out.push('Flies. Only archers, spires and flame throwers can hit it.');
     if (d.armor) out.push('Arrows do ' + pc(d.armor) + ' damage.');
+    if (d.fireRes) out.push('Fire does ' + pc(1 - d.fireRes) + ' damage.');
     if (d.slowRes) out.push('Slowing works ' + pc(d.slowRes) + ' less.');
     if (d.ghost) out.push('Fades for ' + d.ghost[0] + 's in every ' + (d.ghost[0] + d.ghost[1]).toFixed(1) + 's. While faded, arrows and swords miss and other hits do half.');
     if (d.slip) out.push('Slips past footmen.');
@@ -4805,7 +4910,7 @@ const UI = (() => {
       if (!lines) { lines = []; if (d.tip) for (const l of wrap(d.tip, maxW)) lines.push([l, COLR.dim]); for (const t of monTraits(d)) wrap(t, maxW).forEach((l, i) => lines.push([(i ? '  ' : '- ') + l, COLR.ok])); U.monCard[key] = lines; }
       const rows = [['Health', Math.ceil(Math.max(0, m.hp)) + ' / ' + Math.round(m.maxHp)], ['Speed', d.spd.toFixed(1)], ['Hits footmen', d.dmg ? Math.round(d.dmg * G.dmgMul) + ' every ' + d.atkT.toFixed(1) + 's' : 'Never'], ['Gets through', '-' + d.lives + ' fire'], ['Bounty', Math.round(d.bounty * G.bountyMul) + ' gold']];
       let st = d.boss ? 'Boss' : ''; const add = w => { st = st ? st + ' · ' + w : w; };
-      if (m.dying) add('Falling'); else { if (m.eth) add('Faded'); if (m.rage) add('Enraged'); if (m.slowT > 0 && m.slowF > 0) add('Slowed'); if (m.haste > 0) add('Hasted'); if (m.foe && !m.foe.dead) add('Fighting'); }
+      if (m.dying) add('Falling'); else { if (m.eth) add('Faded'); if (m.rage) add('Enraged'); if (m.slowT > 0 && m.slowF > 0) add('Slowed'); if (m.burnT > 0) add('Burning'); if (m.haste > 0) add('Hasted'); if (m.foe && !m.foe.dead) add('Fighting'); }
       let lw = 0, vw = tw('0000 / 0000'); for (const r of rows) { lw = Math.max(lw, tw(r[0])); vw = Math.max(vw, tw(r[1])); }
       let w = Math.max(lw + 6 * s + vw, tw(d.name) + 12 * s, tw(st)); for (const l of lines) w = Math.max(w, tw(l[0])); w += mp * 2;
       const h = mp * 2 + LH + 4 * s + 2 * s + 4 * s + rows.length * (LH + s) + (st ? LH + s : 0) + (lines.length ? 3 * s + lines.length * LH : 0);
@@ -4830,9 +4935,9 @@ const UI = (() => {
       const place = (wP, hP) => { const below = p.y - hP - 7 * s < y0 + topH + 2 * s && p.y + 26 * s + hP < Hb - 4 * s; return [clamp(Math.round(p.x - wP / 2), 4 * s + iL, Wr - wP - 4 * s), below ? Math.round(p.y + 26 * s) : clamp(Math.round(p.y - hP - 7 * s), Math.min(y0 + topH + 4 * s, Hb - hP - 4 * s), Hb - hP - 4 * s)]; };
       c.globalAlpha = a;
       if (!m.tower) {
-        const bwid = 31 * s, bh = 35 * s, gapb = 3 * s, rowW = 4 * bwid + 3 * gapb;
-        let lit = null; const fk = U.gp.active ? TOWER_KINDS[m.focus % 4] : null;
-        const lines = k => k ? [TOWER[k].name].concat(TOWER[k].desc) : tch ? ['Choose a tower', 'Tap one to see what it does,', 'then tap it again to build.'] : ['Choose a tower', 'Hover or press 1 to 4', 'to see what each does.'];
+        const bwid = 31 * s, bh = 35 * s, gapb = 3 * s, nk = TOWER_KINDS.length, rowW = nk * bwid + (nk - 1) * gapb;
+        let lit = null; const fk = U.gp.active ? TOWER_KINDS[m.focus % nk] : null;
+        const lines = k => k ? [TOWER[k].name].concat(TOWER[k].desc) : tch ? ['Choose a tower', 'Tap one to see what it does,', 'then tap it again to build.'] : ['Choose a tower', 'Hover or press 1 to ' + nk, 'to see what each does.'];
         let textW = tw('Tap again to build'); for (const k of [null].concat(TOWER_KINDS)) for (const l of lines(k)) textW = Math.max(textW, tw(l));
         const wP = Math.max(rowW, textW) + mp * 2, hP = mp * 2 + LH + 3 * s + bh + 4 * s + LH * 3 + 2 * s + (tch ? LH + s : 0), [px, py] = place(wP, hP);
         U.menuRect = { x: px, y: py, w: wP, h: hP };
@@ -5273,6 +5378,11 @@ const AU = (function () {
     grains(d, t + 0.12, 12, 0.9, 0.16, 0.004, 0.02, 1800, 5200, 3, 1);
     const r = gn(d), rf = flt(r, 'bandpass', 420, 0.7); noi(t + 0.1, 1.1, rf); ad(r.gain, t + 0.1, 0.18, 0.15, 0.85);
   };
+  S.flame = (d, t, p) => {
+    const g = gn(d), f = flt(g, 'bandpass', 900, 0.6); noi(t, 0.5, f, bufPink); sw(f.frequency, t, 600 + 200 * p, 1500 + 500 * p, 0.35); ad(g.gain, t, 0.45, 0.05, 0.4);
+    const r = gn(d), rf = flt(r, 'lowpass', 240); noi(t, 0.5, rf, bufBrown); ad(r.gain, t, 0.8, 0.04, 0.42);
+    grains(d, t + 0.05, 5, 0.3, 0.1, 0.004, 0.015, 2000, 5000, 4, 1);
+  };
   S.splash = (d, t) => {
     const k = rr(0.85, 1.15);
     const g = gn(d), f = flt(g, 'bandpass', 1300 * k, 0.8); noi(t, 0.4, f); sw(f.frequency, t, 900 * k, 2200 * k, 0.12); ad(g.gain, t, 0.45, 0.012, 0.28);
@@ -5311,6 +5421,7 @@ const AU = (function () {
     rise: [S.rise, 1.0, 0.5, 3, 3.5, 0.85],
     beaconOut: [S.beaconOut, 1.5, 0.6, 3, 3.6, 0.85],
     ignite: [S.ignite, 0.15, 0.35, 2, 1.2, 0.7],
+    flame: [S.flame, 0.22, 0.3, 1, 0.5, 0.6],
     splash: [S.splash, 0.09, 0.3, 0, 0.5, 0.5],
   };
   const CAP = [16, 22, 28, 34];

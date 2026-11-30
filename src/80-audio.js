@@ -386,6 +386,11 @@ const AU = (function () {
     grains(d, t + 0.12, 12, 0.9, 0.16, 0.004, 0.02, 1800, 5200, 3, 1);
     const r = gn(d), rf = flt(r, 'bandpass', 420, 0.7); noi(t + 0.1, 1.1, rf); ad(r.gain, t + 0.1, 0.18, 0.15, 0.85);
   };
+  S.flame = (d, t, p) => {
+    const g = gn(d), f = flt(g, 'bandpass', 900, 0.6); noi(t, 0.5, f, bufPink); sw(f.frequency, t, 600 + 200 * p, 1500 + 500 * p, 0.35); ad(g.gain, t, 0.45, 0.05, 0.4);
+    const r = gn(d), rf = flt(r, 'lowpass', 240); noi(t, 0.5, rf, bufBrown); ad(r.gain, t, 0.8, 0.04, 0.42);
+    grains(d, t + 0.05, 5, 0.3, 0.1, 0.004, 0.015, 2000, 5000, 4, 1);
+  };
   S.splash = (d, t) => {
     const k = rr(0.85, 1.15);
     const g = gn(d), f = flt(g, 'bandpass', 1300 * k, 0.8); noi(t, 0.4, f); sw(f.frequency, t, 900 * k, 2200 * k, 0.12); ad(g.gain, t, 0.45, 0.012, 0.28);
@@ -424,6 +429,7 @@ const AU = (function () {
     rise: [S.rise, 1.0, 0.5, 3, 3.5, 0.85],
     beaconOut: [S.beaconOut, 1.5, 0.6, 3, 3.6, 0.85],
     ignite: [S.ignite, 0.15, 0.35, 2, 1.2, 0.7],
+    flame: [S.flame, 0.22, 0.3, 1, 0.5, 0.6],
     splash: [S.splash, 0.09, 0.3, 0, 0.5, 0.5],
   };
   const CAP = [16, 22, 28, 34];

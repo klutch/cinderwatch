@@ -88,7 +88,7 @@ const UI = (() => {
       if (PAN[e.code] && !e.ctrlKey && !e.metaKey && !e.altKey) { U.keys.add(e.code); e.preventDefault(); }
       if (e.repeat) return; audioGesture(); U.keepAwake(); U.touch = false;
       const k = e.key;
-      if (k >= '1' && k <= '4') { pickKind(TOWER_KINDS[+k - 1]); e.preventDefault(); }
+      if (k >= '1' && k <= '' + TOWER_KINDS.length) { pickKind(TOWER_KINDS[+k - 1]); e.preventDefault(); }
       else if (k === ' ') { togglePause(); e.preventDefault(); }
       else if (k === 'n' || k === 'N') { callWave(); }
       else if (k === 'Escape') { U.closeMenu(); U.mon = null; }
@@ -177,8 +177,9 @@ const UI = (() => {
   function monName(n, ty) { const nm = MON[ty].name.toLowerCase(); return n === 1 ? 'a ' + nm : n + ' ' + (nm.endsWith('y') ? nm.slice(0, -1) + 'ies' : nm + 's'); }
   function monTraits(d) {
     const out = [], pc = v => Math.round(v * 100) + '%';
-    if (d.fly) out.push('Flies. Only archers and spires can hit it.');
+    if (d.fly) out.push('Flies. Only archers, spires and flame throwers can hit it.');
     if (d.armor) out.push('Arrows do ' + pc(d.armor) + ' damage.');
+    if (d.fireRes) out.push('Fire does ' + pc(1 - d.fireRes) + ' damage.');
     if (d.slowRes) out.push('Slowing works ' + pc(d.slowRes) + ' less.');
     if (d.ghost) out.push('Fades for ' + d.ghost[0] + 's in every ' + (d.ghost[0] + d.ghost[1]).toFixed(1) + 's. While faded, arrows and swords miss and other hits do half.');
     if (d.slip) out.push('Slips past footmen.');
@@ -377,7 +378,7 @@ const UI = (() => {
       if (!lines) { lines = []; if (d.tip) for (const l of wrap(d.tip, maxW)) lines.push([l, COLR.dim]); for (const t of monTraits(d)) wrap(t, maxW).forEach((l, i) => lines.push([(i ? '  ' : '- ') + l, COLR.ok])); U.monCard[key] = lines; }
       const rows = [['Health', Math.ceil(Math.max(0, m.hp)) + ' / ' + Math.round(m.maxHp)], ['Speed', d.spd.toFixed(1)], ['Hits footmen', d.dmg ? Math.round(d.dmg * G.dmgMul) + ' every ' + d.atkT.toFixed(1) + 's' : 'Never'], ['Gets through', '-' + d.lives + ' fire'], ['Bounty', Math.round(d.bounty * G.bountyMul) + ' gold']];
       let st = d.boss ? 'Boss' : ''; const add = w => { st = st ? st + ' · ' + w : w; };
-      if (m.dying) add('Falling'); else { if (m.eth) add('Faded'); if (m.rage) add('Enraged'); if (m.slowT > 0 && m.slowF > 0) add('Slowed'); if (m.haste > 0) add('Hasted'); if (m.foe && !m.foe.dead) add('Fighting'); }
+      if (m.dying) add('Falling'); else { if (m.eth) add('Faded'); if (m.rage) add('Enraged'); if (m.slowT > 0 && m.slowF > 0) add('Slowed'); if (m.burnT > 0) add('Burning'); if (m.haste > 0) add('Hasted'); if (m.foe && !m.foe.dead) add('Fighting'); }
       let lw = 0, vw = tw('0000 / 0000'); for (const r of rows) { lw = Math.max(lw, tw(r[0])); vw = Math.max(vw, tw(r[1])); }
       let w = Math.max(lw + 6 * s + vw, tw(d.name) + 12 * s, tw(st)); for (const l of lines) w = Math.max(w, tw(l[0])); w += mp * 2;
       const h = mp * 2 + LH + 4 * s + 2 * s + 4 * s + rows.length * (LH + s) + (st ? LH + s : 0) + (lines.length ? 3 * s + lines.length * LH : 0);
@@ -402,9 +403,9 @@ const UI = (() => {
       const place = (wP, hP) => { const below = p.y - hP - 7 * s < y0 + topH + 2 * s && p.y + 26 * s + hP < Hb - 4 * s; return [clamp(Math.round(p.x - wP / 2), 4 * s + iL, Wr - wP - 4 * s), below ? Math.round(p.y + 26 * s) : clamp(Math.round(p.y - hP - 7 * s), Math.min(y0 + topH + 4 * s, Hb - hP - 4 * s), Hb - hP - 4 * s)]; };
       c.globalAlpha = a;
       if (!m.tower) {
-        const bwid = 31 * s, bh = 35 * s, gapb = 3 * s, rowW = 4 * bwid + 3 * gapb;
-        let lit = null; const fk = U.gp.active ? TOWER_KINDS[m.focus % 4] : null;
-        const lines = k => k ? [TOWER[k].name].concat(TOWER[k].desc) : tch ? ['Choose a tower', 'Tap one to see what it does,', 'then tap it again to build.'] : ['Choose a tower', 'Hover or press 1 to 4', 'to see what each does.'];
+        const bwid = 31 * s, bh = 35 * s, gapb = 3 * s, nk = TOWER_KINDS.length, rowW = nk * bwid + (nk - 1) * gapb;
+        let lit = null; const fk = U.gp.active ? TOWER_KINDS[m.focus % nk] : null;
+        const lines = k => k ? [TOWER[k].name].concat(TOWER[k].desc) : tch ? ['Choose a tower', 'Tap one to see what it does,', 'then tap it again to build.'] : ['Choose a tower', 'Hover or press 1 to ' + nk, 'to see what each does.'];
         let textW = tw('Tap again to build'); for (const k of [null].concat(TOWER_KINDS)) for (const l of lines(k)) textW = Math.max(textW, tw(l));
         const wP = Math.max(rowW, textW) + mp * 2, hP = mp * 2 + LH + 3 * s + bh + 4 * s + LH * 3 + 2 * s + (tch ? LH + s : 0), [px, py] = place(wP, hP);
         U.menuRect = { x: px, y: py, w: wP, h: hP };

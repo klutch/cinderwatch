@@ -8,8 +8,10 @@ const TOWER = {
   bombard: { name: 'Bombard', short: 'Bombard', icon: 'bombard', cost: [120, 130, 190], range: [7.4, 8.0, 8.6], minRange: 2.3, dmg: [36, 60, 98], splash: [1.55, 1.8, 2.1], rate: [2.9, 2.7, 2.5], air: false, ground: true, light: [50, 62, 80], desc: ['Slow shells that burst.', 'Ground targets only.'] },
   spire: { name: 'Storm spire', short: 'Spire', icon: 'spire', cost: [110, 120, 180], range: [5.5, 6.0, 6.5], dmg: [17, 25, 35], jumps: [3, 4, 6], rate: [2.3, 2.1, 1.9], slow: [.36, .42, .48], slowT: [1.3, 1.5, 1.7], air: true, ground: true, light: [16, 20, 26], desc: ['Chain lightning that slows.', 'Can hit flyers.'] },
   guard: { name: 'Guard post', short: 'Guards', icon: 'guard', cost: [80, 90, 150], range: [3.4, 3.7, 4.0], n: [2, 3, 3], hp: [62, 90, 135], dmg: [7, 10, 15], rate: [7, 6, 5], air: false, ground: true, light: [55, 70, 90], desc: ['Footmen who block', 'and duel on the road.'] },
+  // dmg and burn are per second; cone is the half-angle of the spray
+  flame: { name: 'Flame thrower', short: 'Flamer', icon: 'flamer', cost: [100, 110, 170], range: [4.4, 4.7, 5.0], dmg: [14, 20, 30], burn: [6, 9, 13], burnT: 5, cone: .5, rate: .25, air: true, ground: true, light: [60, 75, 95], desc: ['Sprays fire at anything near.', 'Burns for 5 seconds.'] },
 };
-const TOWER_KINDS = ['archer', 'bombard', 'spire', 'guard'];
+const TOWER_KINDS = ['archer', 'bombard', 'spire', 'guard', 'flame'];
 
 function blueprint(kind, lvl) {
   const pieces = [], mounts = {};
@@ -106,6 +108,32 @@ function blueprint(kind, lvl) {
     if (lvl >= 1) piece('bands', 2, S => { for (const u of lvl === 2 ? [.3, .58, .82] : [.4, .75]) S.cyl(lerp(.62, .32, u) + .03, .09, 0, .42 + u * (H - .42), 0, cu, { n: 4, l: L_METAL, r: [0, PI / 4, 0], rough: .45 }); });
     piece('claws', 3, S => { for (let k = 0; k < 4; k++) { const a = k * HPI + PI / 4, cs = Math.cos(a), sn = Math.sin(a); S.seg([cs * .22, H - .12, sn * .22], [cs * .46, H + .26, sn * .46], .06, .045, basL, { l: L_ROCK, n: 4 }); S.seg([cs * .46, H + .26, sn * .46], [cs * .26, H + .74, sn * .26], .045, .012, lvl ? cu : basL, { l: lvl ? L_METAL : L_ROCK, n: 4 }); } S.cyl(.34, .12, 0, H - .02, 0, basL, { n: 4, l: L_ROCK, r: [0, PI / 4, 0] }); });
     mounts.crystal = [0, H + .42, 0]; mounts.crystalS = [.2, .24, .29][lvl]; mounts.shards = [0, 2, 4][lvl]; mounts.rings = lvl === 2; mounts.top = H + 1.2; mounts.flame = null; mounts.lightAt = [0, H + .45, 0];
+  } else if (kind === 'flame') {
+    const Rr = [.82, .9, .98][lvl], H = [1.3, 1.75, 2.2][lvl], rAt = y => Rr * lerp(1, .82, y / H);
+    piece('plinth', 0, S => { S.box(1.9, .24, 1.9, 0, .12, 0, sdk, { l: L_MASON }); if (lvl === 2) S.box(1.62, .16, 1.62, 0, .32, 0, sl, { l: L_MASON }); });
+    piece('furnace', 1, S => {
+      S.cyl(Rr, H, 0, H / 2, 0, st, { n: 8, l: L_MASON, rt: .82, jit: .03 });
+      S.box(.5, .38, .1, 0, .46, Rr * .93, COL.black, { jit: 0 }); S.box(.4, .26, .04, 0, .44, Rr * .96, COL.ember, { emis: .9, jit: 0 });
+      for (let k = 0; k < 4; k++) S.box(.045, .34, .05, -.15 + k * .1, .45, Rr * 1.0, iron, { l: L_METAL });
+      S.box(.6, .07, .12, 0, .68, Rr * .97, iron, { l: L_METAL });
+    });
+    piece('hoops', 2, S => { for (let c = 0; c <= lvl; c++) { const y = .3 + (c + .6) * (H - .5) / (lvl + 1.2); S.cyl(rAt(y) + .025, .08, 0, y, 0, iron, { n: 8, l: L_METAL, rough: .55 }); } });
+    const tanks = [[[-Rr - .28, -.25]], [[-Rr - .28, -.25], [Rr + .28, -.25]], [[-Rr - .28, -.25], [Rr + .28, -.25], [0, -Rr - .3]]][lvl];
+    piece('tanks', 3, S => {
+      for (const [x, z] of tanks) {
+        PROP.barrel(S, x, .24, z, .95, rng); const ty = .24 + .54 * .95, wx = x * .72, wz = z * .72;
+        S.seg([x, ty - .04, z], [x, H * .72, z], .04, .04, iron, { l: L_METAL, n: 4 }); S.seg([x, H * .72, z], [wx, H * .82, wz], .04, .04, iron, { l: L_METAL, n: 4 });
+        S.cyl(.06, .08, x, ty + .02, z, COL.bronze, { n: 6, l: L_METAL });
+      }
+    });
+    const cx = -rAt(H) * .5, cz = -rAt(H) * .45, ch = .45 + lvl * .15;
+    piece('deck', 4, S => {
+      S.cyl(rAt(H) + .1, .14, 0, H + .02, 0, sl, { n: 8, l: L_MASON }); S.cyl(rAt(H) * .7, .05, 0, H + .1, 0, iron, { n: 8, l: L_METAL, rough: .5 });
+      S.cyl(.12, ch, cx, H + ch / 2, cz, sdk, { n: 6, l: L_MASON, rt: .85 }); S.cyl(.15, .07, cx, H + ch, cz, iron, { n: 6, l: L_METAL });
+      if (lvl >= 1) for (let k = 0; k < 8; k++) { if (k === 2) continue; const a = (k + .5) / 8 * TAU; S.box(.26, .2 + lvl * .06, .12, Math.cos(a) * (rAt(H) + .02), H + .18, Math.sin(a) * (rAt(H) + .02), lvl === 2 && (k & 1) ? iron : mixC(sdk, sl, rng()), { l: lvl === 2 && (k & 1) ? L_METAL : L_MASON, r: [0, -a + HPI, 0] }); }
+    });
+    mounts.flame = [cx, H + ch + .06, cz]; mounts.flameSize = .2 + lvl * .04; mounts.top = H + 1.1;
+    mounts.turret = [0, H + .12, .05]; mounts.nozLen = [.8, .95, 1.1][lvl]; mounts.nozR = [.1, .12, .14][lvl];
   } else {
     const W = [1.5, 1.7, 1.9][lvl], D = [1.3, 1.4, 1.5][lvl], wh = [1.05, 1.25, 1.5][lvl], stoneWalls = lvl === 2;
     piece('floor', 0, S => { S.box(W + .5, .16, D + .7, 0, .08, .1, sdk, { l: L_MASON }); S.box(.7, .1, .4, 0, .05, D / 2 + .55, st, { l: L_MASON }); });
@@ -171,7 +199,7 @@ class Tower {
     this.pieces = []; this.staticMesh = null; this.scaf = null; this.flame = null; this.flame2 = null; this.archers = []; this.men = []; this.respawn = 0;
     this.em = { x: this.x, y: this.y + 3, z: this.z, r: 1, g: .56, b: .26, I: 0, range: 13, on: 0, alive: true, seed: rnd() * 50, spot: kind !== 'spire', dx: this.sn, dz: this.cs, fl: 1, _spot: 0 };
     LT.emitters[idx] = this.em; pad.tower = this;
-    this.gunYaw = 0; this.recoil = 0; this.charge = 0; this.spin = rnd() * 6; this.hover = 0; this.appear = 0;
+    this.gunYaw = 0; this.gunPitch = 0; this.spray = 0; this.puff = 0; this.recoil = 0; this.charge = 0; this.spin = rnd() * 6; this.hover = 0; this.appear = 0;
     this.begin();
   }
   get range() { return this.def.range[this.lvl]; }
@@ -191,8 +219,8 @@ class Tower {
   }
   clearModel(keepLights) {
     for (const p of this.pieces) { this.group.remove(p.mesh); p.mesh.geometry.dispose(); } this.pieces.length = 0;
-    for (const k of ['staticMesh', 'scaf', 'carriage', 'crystal']) if (this[k]) { this.group.remove(this[k]); this[k].traverse(o => { if (o.geometry) o.geometry.dispose(); }); this[k] = null; }
-    this.barrel = null; this.shards = null; this.ringG = null;
+    for (const k of ['staticMesh', 'scaf', 'carriage', 'crystal', 'turret']) if (this[k]) { this.group.remove(this[k]); this[k].traverse(o => { if (o.geometry) o.geometry.dispose(); }); this[k] = null; }
+    this.barrel = null; this.noz = null; this.shards = null; this.ringG = null; this.spray = 0;
     removeFlame(this.flame); removeFlame(this.flame2); this.flame = this.flame2 = null; this.em.on = keepLights ? this.em.on * .4 : 0;
     this.archers.length = 0;
   }
@@ -209,6 +237,7 @@ class Tower {
     if (this.kind === 'archer') mt.archers.forEach((a, i) => this.archers.push({ l: a, yaw: this.yaw, draw: 0, cool: .4 + i * .3, e: { scale: .82, ph: 0, mv: 0, atk: -1, bow: true, draw: 0, pitch: 0, tint: [1, .9, .7], x: 0, y: 0, z: 0, yaw: 0, flash: 0 } }));
     if (this.kind === 'bombard') this.makeGun();
     if (this.kind === 'spire') this.makeCrystal();
+    if (this.kind === 'flame') { this.makeNozzle(); this.lx = this.em.x; this.ly = this.em.y; this.lz = this.em.z; }
     if (this.kind === 'guard') { this.respawn = .2; }
     this.state = 'active'; this.appear = 0;
     fxDust(this.x, this.y + .2, this.z, 10, 1.3, { speed: 2.2 });
@@ -235,6 +264,18 @@ class Tower {
     for (let i = 0; i < mt.shards; i++) { const s = new THREE.Mesh(mk(.07, .16), this.cmat); this.crystal.add(s); this.shards.push(s); }
     if (mt.rings) { const S = new Soup(); for (let k = 0; k < 7; k++) { if (k === 3) continue; const a = k / 7 * TAU; S.box(.5, .16, .2, Math.cos(a) * 1.0, 0, Math.sin(a) * 1.0, COL.basaltL, { l: L_ROCK, r: [0, -a + HPI, 0] }); } this.ringG = new THREE.Mesh(S.build(), MAT.world); this.ringG.castShadow = true; this.ringG.position.y = -1.25; this.crystal.add(this.ringG); }
     this.group.add(this.crystal);
+  }
+  makeNozzle() {
+    const mt = this.mounts, L = mt.nozLen, r = mt.nozR, S = new Soup();
+    S.cyl(.3, .14, 0, .07, 0, COL.iron, { n: 8, l: L_METAL, rough: .5 }); S.cyl(.16, .2, 0, .24, 0, COL.iron, { n: 6, l: L_METAL });
+    S.sph(.2, 0, .32, -.3, COL.bronze, { l: L_METAL, w: 8, h: 5, rough: .4 }); S.seg([0, .32, -.12], [0, .36, .05], .04, .04, COL.iron, { l: L_METAL, n: 4 });
+    this.turret = new THREE.Mesh(S.build(), MAT.world); this.turret.castShadow = this.turret.receiveShadow = true; this.turret.position.set(mt.turret[0], mt.turret[1], mt.turret[2]); this.group.add(this.turret);
+    const N = new Soup(), o = () => ({ n: 8, l: L_METAL, r: [HPI, 0, 0], rough: .42 });
+    N.cyl(r, L, 0, 0, L / 2 - .12, COL.iron, Object.assign(o(), { rt: .6 })); N.cyl(r * .8, .1, 0, 0, L - .14, COL.bronze, o()); N.cyl(r * .45, .03, 0, 0, L - .085, COL.black, Object.assign(o(), { jit: 0 }));
+    for (const z of [.05, L * .45]) N.cyl(r * 1.12 - z * .04, .06, 0, 0, z, mulC(COL.iron, .8), o());
+    this.noz = new THREE.Mesh(N.build(), MAT.world); this.noz.castShadow = true; this.noz.position.set(0, .38, .05); this.turret.add(this.noz);
+    this.gunYaw = this.yaw; this.gunPitch = 0;
+    if (!this.puffs) { this.puffs = []; for (let i = 0; i < 40; i++) this.puffs.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 1, life: 1, s: 0, seed: 0 }); this.pi = 0; }
   }
   upgrade() { if (this.lvl >= 2 || this.state !== 'active') return false; this.lvl++; this.spent += this.def.cost[this.lvl]; for (const m of this.men) m.lvlUp = true; this.begin(); return true; }
   sell() {
@@ -269,6 +310,7 @@ class Tower {
     if (this.kind === 'archer') this.updArcher(dt, d, lvl);
     else if (this.kind === 'bombard') this.updBombard(dt, d, lvl);
     else if (this.kind === 'spire') this.updSpire(dt, d, lvl);
+    else if (this.kind === 'flame') this.updFlame(dt, d, lvl);
     else this.updGuard(dt, d, lvl);
     TOWER_STUN = false;
   }
@@ -343,6 +385,49 @@ class Tower {
       }
       lightFlash(tgt.x, tgt.y + 1.2, tgt.z, 0x9fd0ff, 520, .22, 16); lightFlash(cp.x, cp.y, cp.z, 0x9fd0ff, 300, .18, 12);
       sfx('zap', this.x, this.z, 1, lvl / 2); FX.shake = Math.min(1, FX.shake + .08);
+    }
+  }
+  updFlame(dt, d, lvl) {
+    const R = d.range[lvl], tgt = findTarget(this.x, this.z, R, d.air, d.ground), mt = this.mounts;
+    let want = this.yaw + Math.sin(G.t * .3 + this.idx) * .7, pw = 0, aim = false;
+    this.turret.updateMatrixWorld(true); const tip = _tv.set(0, 0, mt.nozLen - .1).applyMatrix4(this.noz.matrixWorld);
+    if (tgt) {
+      want = Math.atan2(tgt.x - this.x, tgt.z - this.z); aim = Math.abs(angDiff(this.gunYaw, want)) < .35;
+      pw = clamp(Math.atan2(tgt.y + tgt.hitH * .5 - tip.y, Math.max(.5, Math.hypot(tgt.x - tip.x, tgt.z - tip.z) * .8)), -.6, .7);
+    }
+    this.gunYaw = angDamp(this.gunYaw, want, tgt ? 7 : 1.2, dt); this.gunPitch = damp(this.gunPitch, pw, 5, dt);
+    this.turret.rotation.y = this.gunYaw - this.yaw; this.noz.rotation.x = -this.gunPitch;
+    const was = this.spray; this.spray = aim ? Math.min(1, this.spray + dt * 6) : Math.max(0, this.spray - dt * 4);
+    const k = this.spray, cp = Math.cos(this.gunPitch), hx = Math.sin(this.gunYaw), hz = Math.cos(this.gunYaw), dx = hx * cp, dy = Math.sin(this.gunPitch), dz = hz * cp;
+    FX.add.push(tip.x, tip.y, tip.z, .16, .16, 0, 0, .6, .9, 2.2, .5 + .3 * Math.sin(G.t * 23 + this.idx), 0, 0, 0, 0);
+    if (was <= .05 && k > .05) sfx('ignite', this.x, this.z, .5, rnd());
+    if (k > .02) {
+      const fl = .8 + .2 * Math.sin(G.t * 31 + this.idx * 3);
+      this.puff += dt * 55 * k;
+      while (this.puff > 1) {
+        this.puff -= 1; const p = this.puffs[this.pi++ % this.puffs.length], sp = rr(.85, 1.1) * R * 3.3, ox = rr(-d.cone, d.cone) * .75, oy = rr(-d.cone, d.cone) * .35;
+        p.x = tip.x; p.y = tip.y; p.z = tip.z; p.vx = (dx + hz * ox) * sp; p.vy = (dy + oy) * sp; p.vz = (dz - hx * ox) * sp; p.t = 0; p.life = rr(.38, .5); p.s = rr(.25, .4); p.seed = rnd() * 50;
+        if (rnd() < .6) fxPart(tip.x, tip.y, tip.z, p.vx * rr(.6, 1), p.vy * rr(.6, 1) + .5, p.vz * rr(.6, 1), rr(.3, .5), rr(.05, .08), 2.8, 1.5, .3, { drag: 2, rise: 2 });
+      }
+      for (let i = 1; i <= 5; i++) { const u = i / 5, w = (.35 + u * 1.5) * k; FX.add.push(tip.x + dx * R * .85 * u, tip.y + dy * R * .85 * u + u * .25, tip.z + dz * R * .85 * u, w, w, 0, 0, 2.2, .95, .22, .3 * (1 - u * .5) * fl, 2, 0, 0, 0); }
+      if (rnd() < dt * 10 * k) fxSmoke(tip.x + dx * R * .8, tip.y + dy * R * .8 + .3, tip.z + dz * R * .8, rr(-.3, .3), rr(.6, 1.2), rr(-.3, .3), rr(.8, 1.4), .3, .6, .16, .14, .13, .35, { drag: 1.2, rise: .3 });
+      this.em.I = d.light[lvl] + 170 * k * fl; this.em.x = lerp(this.lx, tip.x + dx * R * .5, k); this.em.y = lerp(this.ly, tip.y + .3, k); this.em.z = lerp(this.lz, tip.z + dz * R * .5, k);
+      this.em.dx = hx; this.em.dz = hz;
+    } else { this.em.I = d.light[lvl]; this.em.x = this.lx; this.em.y = this.ly; this.em.z = this.lz; }
+    const dr = Math.exp(-2.4 * dt);
+    for (const p of this.puffs) {
+      if (p.t >= p.life) continue; p.t += dt; p.vx *= dr; p.vy = p.vy * dr + 1.6 * dt; p.vz *= dr; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      const u = Math.min(1, p.t / p.life), w = p.s + u * 1.3; FX.add.push(p.x, p.y, p.z, w, w, p.seed, 0, 2.2, 1.8, 1.4, 1, 3, p.seed, u, 0);
+    }
+    if (k > .5 && this.cool <= 0) {
+      this.cool = d.rate; const r2 = R * R, cc = Math.cos(d.cone);
+      for (const m of G.mons) {
+        if (m.dead || m.hp <= 0 || !m.vis || m.dying) continue; if (m.fly ? !d.air : !d.ground) continue;
+        const ex = m.x - this.x, ez = m.z - this.z, l2 = ex * ex + ez * ez; if (l2 > r2) continue;
+        const l = Math.sqrt(l2) || 1; if (ex * hx + ez * hz + m.rad < cc * l) continue;
+        burnMonster(m, d.burn[lvl], d.burnT, this); hitMonster(m, d.dmg[lvl] * d.rate, 'fire', ex / l, ez / l, this);
+      }
+      sfx('flame', this.x, this.z, .7, lvl / 2);
     }
   }
   updGuard(dt, d, lvl) {
