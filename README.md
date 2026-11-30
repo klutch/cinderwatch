@@ -1,153 +1,58 @@
-> **Note:** This is a fork of [kevintngo/cinderwatch](https://github.com/kevintngo/cinderwatch). All credit for the original game goes there. I'm just using Claude to extend on the idea, because I found it pretty fun to play.
+> **Note:** This is a fork of [kevintngo/cinderwatch](https://github.com/kevintngo/cinderwatch). All credit for the game goes there, and its README is the place to read about what the game is and how it plays. This README only lists what I've changed. I'm using Claude to build on the idea, because I found it pretty fun to play.
 
-# Cinderwatch
+# Cinderwatch (fork)
 
-A self-playing 3D isometric tower defense in a single HTML file.
+## What I've changed
 
-A handful of firelit towers hold the great beacon of a ruined keep against endless columns of monsters, across five lands from a dark mountain pass to a snowfield, a bog, a lava scar and a desert at dusk. The game opens paused with you in command. An AI commander can take over at any time.
+### Starting and pausing
 
-**[Play it in your browser](https://kevintngo.github.io/cinderwatch/)** · [Watch 20 seconds of gameplay](https://kevintngo.github.io/cinderwatch/media/gameplay-20s.mp4)
+- The game opens paused, with you in command, and pauses again at the start of each level. The AI commander only plays if you hand it the battle.
+- Pausing only stops the fight. Weather, water, flames, sound and level transitions keep going.
+- Each level starts with an empty road, so wave 1 is the first thing out of the cave.
 
-![A bone giant falls apart between the towers](media/screenshot.jpg)
+### Towers
 
-## What is in it
+- Three new towers:
+  - **Flame thrower:** sets monsters on fire.
+  - **Ice tower:** freezes and slows them.
+  - **Ballista:** fires bolts that pierce several monsters and knock them back.
+- A run starts with the archer tower, bombard and guard post. The rest are unlocked by buying blueprints from the merchant.
+- Selling returns 25% of what you spent. Work you haven't started yet, such as a tower placed while paused, is refunded in full.
+- When you win a level, your towers sell themselves and your gold carries over.
 
-- **Seven towers, three levels each**, raised piece by piece inside scaffolding: archer tower, bombard, storm spire, guard post, flame thrower, ice tower and ballista. A run starts with the archer tower, bombard and guard post; the rest are unlocked by buying their blueprints from the merchant, and each blueprint costs more than the last. The flame thrower sets monsters on fire, and they burn for 5 seconds. The ice tower freezes them, slowing them for 5 seconds. The ballista fires giant bolts that pierce several monsters and knock them back, and it aims for bosses first.
-- **Twenty kinds of monster**, each with its own model and trick. Skeletons, giant rats, slimes that split, shield-bearing knights and bats are joined by:
-  - ghouls that run faster as they are hurt, dire wolves, and cave spiders and scarabs that slip past the guards
-  - sappers whose powder keg blows up friend and foe, and wraiths that arrows and swords pass through while they fade
-  - war drummers that speed up everything near them, and necromancers that raise more skeletons
-  - bog toads, mummies that burst into scarabs, and brood mothers that burst into spiders
-  - trolls that heal, stone golems that shrug off arrows, and gargoyles and glowing wisps in the air
-- **A boss on every fifth wave, one per land**: the Bone Giant, the Frost Jotun that freezes towers, the Brood Queen, the Magma Colossus and the Buried King, with the Ogre waiting on a second visit to Ashen Pass. Each land also favors its own monsters, and tints some of them to match.
-- **Battlefields that rebuild themselves.** After each boss the slab crumbles away and a merchant's camp rises in its place, dressed in the look of the land ahead. The merchant deals three cards: an upgrade that lasts the rest of the run, a bottle for the next level, and a scroll to use once in battle. Buy one, or save your gold. Press Continue and it crumbles too, and a new battlefield, with a different road, assembles out of the dark.
-- **Five lands.** Each new battlefield is in the next one: Ashen Pass, Frostfall (snow, a frozen stream and falling snow), Mirefen (bog pools, willows, glowing mushrooms and fireflies), Emberscar (a lava river, charred trees and ash) and Duskmesa (dunes, palms and an oasis). A page opened without a seed starts in a random one.
-- **Light as the main character.** A flickering beacon, a brazier on every tower, flaming arrows, cannon flashes and chain lightning, with moving shadows.
-- **A miniature look.** The scene is drawn at about half resolution, then given an ordered dither, a depth-aware tilt-shift blur, a vignette and film grain.
-- **No asset files.** Every model, texture and sound is generated in code.
-- **Small comforts.** The first time each monster appears, a line says what it does. Click any monster for a card with its stats and powers. Tower menus show what the next level brings. The wave plate shows the gold for calling a wave early. Your best wave and your mute setting are remembered.
+### The merchant
 
-![Frostfall, Mirefen, Emberscar and Duskmesa](media/biomes.jpg)
+- After each boss, a merchant's camp rises between levels. It sells three cards: an upgrade for the rest of the run, a bottle for the next level, and a scroll to use once in battle. It also sells the tower blueprints.
 
-![The battlefield breaking apart](media/crumble.jpg)
+### Small things
 
-## Controls
+- Click or tap a monster to see a card with its stats and powers.
+- A fading log at the bottom of the screen lists builds, sales, waves, leaks, purchases and new monsters.
+- At the start of each level, green chevrons run along the road from the cave to the beacon. Press `T` to show them again.
+- The ground is split into small tiles. Building, upgrading and explosions send a ripple across them, and towers and monsters ride along.
+- The first level builds itself piece by piece, like the others.
+- Sound fades with distance from the middle of the view.
 
-The game opens paused, with you in command, and pauses again at the start of each new battlefield. Press `Space` to start. The AI commander only plays if you hand the battle to it.
+### Balance
+
+- Archer and bombard ranges are swapped. Bosses move at three quarters of their old speed.
+
+### Controls that changed
 
 | Input | Action |
 | --- | --- |
-| Hover a pad or tower | Highlight it and show its range |
-| Click or tap an empty pad | Open the build menu |
-| Click or tap a tower | Upgrade or sell |
-| Click a monster | Show its card: health, speed, damage, bounty and special powers; click it or press `Esc` to close |
-| `U` | Upgrade the hovered or selected tower |
-| `X` | Sell the selected tower (press twice, or click Sell twice, to confirm) |
-| `N` | Call the next wave early |
-| `T` | Show the monsters' path from the cave to the beacon |
-| `C`, or click the commander plate | Hand command back to the AI, or take it |
-| `M` | Mute (remembered for next time) |
-| `Space` or `P` | Pause; you can still look around and build |
-| `Tab`, or `1` `2` `3` | Game speed: 1x, 2x, 3x |
-| Mouse wheel or trackpad pinch | Zoom toward the pointer |
-| `+` and `-`, or the buttons in the corner | Zoom in and out |
-| Drag the ground, arrow keys or `W` `A` `S` `D` | Move the view |
-| Double-click the ground | Zoom in there; again to zoom back out |
-| `F`, `0`, or the Follow the fight button | Hand the view back to the camera |
-| `Esc` | Close the menu |
-| Gamepad | Stick or D-pad selects a pad, A opens and confirms, B closes, X upgrades, Y calls the next wave |
+| `Space` or `P` | Pause |
+| `N` | Call the next wave early (was `Space`) |
+| `1` `2` `3` | Game speed (these used to pick a tower) |
+| `T` | Show the path again |
+| Click or tap a monster | Show its card |
 
-Browsers keep audio off until a gesture, so the first click, tap or key press turns the sound on.
-
-### On a phone or tablet
-
-The game plays in portrait and in landscape, and follows the screen when it turns.
-
-| Touch | Action |
-| --- | --- |
-| Tap an empty pad | Open the build menu |
-| Tap a tower in the menu | Show what it does and its range; tap it again to build |
-| Tap a built tower | Upgrade, or sell (sell asks for a second tap) |
-| Tap a monster | Show its card; tap the card or the ground to close |
-| Tap the wave plate | Call the next wave early |
-| Tap the commander plate | Hand command back to the AI, or take it |
-| Drag | Move the view |
-| Pinch, or the + and - buttons | Zoom, out to the whole battlefield |
-| Double-tap the ground | Zoom in there; again to zoom back out |
-| Follow the fight | Hand the view back to the camera |
-| The buttons along the bottom | Pause, game speed, sound, zoom and, where the browser allows it, full screen |
-
-The layout keeps clear of notches and home indicators, buttons are sized for fingers, the screen is asked to stay awake while the game is open, and sound stops when the page is in the background. Added to the home screen, it opens full screen.
-
-The browser's own double-tap and pinch zoom are turned off on the page, so the view can never get stuck zoomed in; zooming is done by the game, and every way in has a way back out.
-
-Touch was tested with Chrome's phone emulation, not on real phones. Gamepad input has not been tested on real hardware.
+Add `#debug` to the address for a small debug menu: win the level, add gold, unlock all towers.
 
 ## Run it
 
-Open `index.html`. It works from `file://` with no server, no build step and no network.
-
-## Build it
-
-```bash
-python3 tools/build.py
-```
-
-This joins `src/*.js` into `index.html` and inlines three.js from `vendor/`.
-
-## Layout
-
-| Path | Contents |
-| --- | --- |
-| `index.html` | The built game |
-| `src/00-util.js` | Math, random numbers, noise |
-| `src/10-gfx.js` | Procedural textures, the lit material, the geometry builder |
-| `src/20-post.js` | Renderer and post-processing |
-| `src/29-biome.js` | The five lands: palettes, light, weather and water settings |
-| `src/30-layout.js`, `31-terrain.js`, `32-props.js`, `33-flora.js` | Road, stream and pad layout, terrain, scenery, plants and props of each land |
-| `src/40-fx.js`, `41-weather.js` | Lights, particles, lightning, decals, snow, ash, dust and fireflies |
-| `src/50-rig.js`, `51-bestiary.js` | Characters built from instanced parts, debris, the models of the later monsters |
-| `src/60-towers.js`, `61-monsters.js`, `62-game.js` | Towers, monsters and the crowd, waves and the AI commander |
-| `src/70-pixelfont.js`, `72-ui.js` | Pixel font, HUD, menus, input |
-| `src/80-audio.js` | Synthesized sound |
-| `src/90-main.js` | Camera and main loop |
-| `tools/` | Build script and test tools |
-
-## Development tools
-
-Both tools drive headless Chrome and need Node 22 or newer. Set `CHROME` if Chrome is not in the default macOS location, and `FFMPEG` if `ffmpeg` is not on your path.
-
-```bash
-node tools/cdp.js "seed=4&ff=30" wait:2000 shot:battle eval:"__cw.G.lives"
-```
-
-`cdp.js` runs the game in real time and accepts `wait`, `shot`, `eval`, `click`, `move` and `key` steps. Screenshots go to `tools/shots/`. With `MOBILE=1` (and `DPR=3` for a phone's pixel density) it emulates a touch screen of the given size and also accepts `tap`, `drag`, `pinch`, `rotate` and `safe` steps:
-
-```bash
-MOBILE=1 DPR=3 node tools/cdp.js "seed=4" 390,844 wait:2000 tap:195,500 shot:phone rotate:844,390 shot:phone-wide
-```
-
-```bash
-node tools/record.js scan 4 200
-node tools/record.js capture 4 5130-5490,9870-10230 out.mp4
-```
-
-`record.js` steps the game at a fixed 1/60 s, so a seed always replays the same way. `scan` logs what happens when, `stills` saves frames, and `capture` writes a video of the given frame ranges with the game's own audio.
-
-URL flags, for example `index.html#seed=4&fps=1`:
-
-| Flag | Effect |
-| --- | --- |
-| `seed=N` | Fix the battlefield and the run (starts in Ashen Pass) |
-| `biome=NAME` | Start in `ashen`, `frost`, `fen`, `ember` or `dunes` |
-| `level=N`, `k=N` | Start at a later battlefield or wave |
-| `ff=S` | Fast-forward S seconds before the first frame |
-| `fps=1` | Show frame rate and draw calls |
-| `nodof=1` | Turn off the tilt-shift blur |
-| `noscale=1` | Turn off automatic resolution scaling |
-| `noopt=1` | Refresh every shadow map every frame and blur every pixel, for comparing speed |
-| `manual=1` | Do not start the loop (used by `record.js`) |
+Open `index.html`. To rebuild it after changing `src/`, run `python3 tools/build.py`.
 
 ## License
 
-[MIT](LICENSE). The build includes [three.js](https://threejs.org) r170, also MIT ([notice](vendor/LICENSE-three.txt)).
+[MIT](LICENSE), as in the original. The build includes [three.js](https://threejs.org) r170, also MIT ([notice](vendor/LICENSE-three.txt)).
