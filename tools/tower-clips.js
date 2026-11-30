@@ -1,10 +1,10 @@
-// Records each tower in action and writes media/towers/<kind>.webp.
-// node tools/tower-clips.js [kinds,comma,separated] [seed]
+// Records each tower in action to media/towers/<kind>.webp, and the merchant's cards to media/merchant.webp.
+// node tools/tower-clips.js [names,comma,separated] [seed]
 const { spawn, spawnSync } = require('child_process'); const fs = require('fs'); const os = require('os'); const path = require('path'); const { pathToFileURL } = require('url');
-const ROOT = path.dirname(__dirname), OUT = path.join(ROOT, 'media', 'towers');
+const ROOT = path.dirname(__dirname), MEDIA = path.join(ROOT, 'media'), OUT = path.join(MEDIA, 'towers');
 const KINDS = ['archer', 'bombard', 'spire', 'guard', 'flame', 'ice', 'ballista'];
-const only = process.argv[2] ? process.argv[2].split(',') : KINDS, seed = process.argv[3] || '5';
-const SIZE = 500, ZOOM = 2.3, FRAMES = 40, FPS = 20;
+const only = process.argv[2] ? process.argv[2].split(',') : KINDS.concat('merchant'), seed = process.argv[3] || '5';
+const SIZE = 500, ZOOM = 2.3, FRAMES = 40, FPS = 20, SHOP_FRAMES = 64, SHOP_HOLD = 2000;
 const win = process.platform === 'win32';
 const CHROME = process.env.CHROME || (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
 const PYTHON = process.env.PYTHON || (win ? 'python' : 'python3');
@@ -14,9 +14,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const WEBP = `
 import sys, glob
 from PIL import Image
-src, out, ms = sys.argv[1], sys.argv[2], int(sys.argv[3])
+src, out, ms, hold, k = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), float(sys.argv[5])
 fr = [Image.open(f).convert('RGB') for f in sorted(glob.glob(src + '/*.png'))]
-fr[0].save(out, save_all=True, append_images=fr[1:], duration=ms, loop=0, quality=80, method=6)
+if k != 1: fr = [f.resize((round(f.width * k), round(f.height * k)), Image.LANCZOS) for f in fr]
+fr[0].save(out, save_all=True, append_images=fr[1:], duration=[ms] * (len(fr) - 1) + [hold or ms], loop=0, quality=80, method=6)
 `;
 
 (async () => {
@@ -41,6 +42,17 @@ fr[0].save(out, save_all=True, append_images=fr[1:], duration=ms, loop=0, qualit
       }
     }; for (const k of ${JSON.stringify(KINDS)}) G.unlocked.add(k); G.lives = 999; for (let k = 0; k < 400; k++) __cw.tick(1 / 60, false); })()`);
   fs.mkdirSync(OUT, { recursive: true });
+  const record = async (name, frames, step, clip, out, hold, k) => {
+    const dir = path.join(tmp, name); fs.mkdirSync(dir);
+    for (let f = 0; f < frames; f++) {
+      await ev(step);
+      const r = await send('Page.captureScreenshot', { format: 'png', clip: Object.assign({ scale: 1 }, clip) });
+      fs.writeFileSync(path.join(dir, String(f).padStart(3, '0') + '.png'), Buffer.from(r.result.data, 'base64'));
+    }
+    const py = spawnSync(PYTHON, ['-c', WEBP, dir, out, String(1000 / FPS), String(hold), String(k)], { stdio: 'inherit' });
+    if (py.status !== 0) { console.log('Python with Pillow is needed to write ' + out); return false; }
+    console.log(name, Math.round(fs.statSync(out).size / 1024) + ' KB'); return true;
+  };
   for (const kind of KINDS.filter(k => only.includes(k))) {
     const p = await ev(`(() => { const c = __cw, G = c.G, B = G.B;
       for (const t of G.towers) t.sell(); G.towers.length = 0;
@@ -54,15 +66,15 @@ fr[0].save(out, save_all=True, append_images=fr[1:], duration=ms, loop=0, qualit
       for (let k = 0; k < (boss ? 360 : 150) || (k < 600 && !(t.cool > 0 && t.cool < .4)); k++) { if (k % 12 === 0) c.clipSpawn(); c.tick(1 / 60, false); }
       const fx = big ? (t.x + big.x) / 2 : t.x, fz = big ? (t.z + big.z) / 2 : t.z; c.lock = [fx, fz, big ? ${ZOOM} * .7 : ${ZOOM}]; c.tick(1 / 60, false);
       const q = c.UI.proj(fx, t.y + 1.2, fz), d = c.R.dpr || 1; return { x: q.x / d, y: q.y / d }; })()`);
-    const dir = path.join(tmp, kind); fs.mkdirSync(dir);
-    for (let f = 0; f < FRAMES; f++) {
-      await ev(`(() => { const c = __cw; c.clipSpawn(); c.tick(${.5 / FPS}, false); c.tick(${.5 / FPS}, true); c.clipBars(); })()`);
-      const r = await send('Page.captureScreenshot', { format: 'png', clip: { x: p.x - SIZE / 2, y: p.y - SIZE / 2, width: SIZE, height: SIZE, scale: 1 } });
-      fs.writeFileSync(path.join(dir, String(f).padStart(3, '0') + '.png'), Buffer.from(r.result.data, 'base64'));
-    }
-    const out = path.join(OUT, kind + '.webp'), py = spawnSync(PYTHON, ['-c', WEBP, dir, out, String(1000 / FPS)], { stdio: 'inherit' });
-    if (py.status !== 0) { console.log('Python with Pillow is needed to write ' + out); break; }
-    console.log(kind, Math.round(fs.statSync(out).size / 1024) + ' KB');
+    const step = `(() => { const c = __cw; c.clipSpawn(); c.tick(${.5 / FPS}, false); c.tick(${.5 / FPS}, true); c.clipBars(); })()`;
+    if (!await record(kind, FRAMES, step, { x: p.x - SIZE / 2, y: p.y - SIZE / 2, width: SIZE, height: SIZE }, path.join(OUT, kind + '.webp'), 0, 1)) break;
+  }
+  if (only.includes('merchant')) {
+    const v = await ev(`(() => { const c = __cw, G = c.G; c.lock = null; c.UI.setManual(true); G.unlocked.clear(); for (const k of ['archer', 'bombard', 'guard']) G.unlocked.add(k); G.lives = G.maxLives; c.setPhase('clear');
+      for (let n = 0; n < 60 * 40 && !(G.phase === 'shop' && G.shop && G.shop.ready); n++) c.tick(1 / 60, false);
+      G.paused = false; const d = c.R.dpr || 1; return { w: c.R.dw / d, h: c.R.dh / d }; })()`);
+    const step = `(() => { const c = __cw; c.UI.logs.length = 0; c.tick(${.5 / FPS}, false); c.tick(${.5 / FPS}, true); })()`;
+    await record('merchant', SHOP_FRAMES, step, { x: 0, y: 0, width: v.w, height: v.h }, path.join(MEDIA, 'merchant.webp'), SHOP_HOLD, .5);
   }
   ws.close(); chrome.kill(); await sleep(300);
   for (const d of [prof, tmp]) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { }

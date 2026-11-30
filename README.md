@@ -69,7 +69,7 @@ After each boss, a merchant's camp rises between levels. It sells:
 - **Blueprints** for the locked towers. Each one costs more than the last.
 
 <p align="center">
-  <img src="media/merchant.jpg?v=3" alt="The merchant's camp" width="712">
+  <img src="media/merchant.webp?v=4" alt="The merchant's camp" width="712">
 </p>
 
 ## Smaller changes
@@ -109,11 +109,12 @@ Open `index.html`. To rebuild it after changing `src/`:
 python3 tools/build.py
 ```
 
-To remake the tower clips in `media/towers/`:
+To remake the tower clips in `media/towers/` and the merchant clip in `media/merchant.webp`:
 
 ```bash
 node tools/tower-clips.js              # all towers
 node tools/tower-clips.js archer,ice   # only some
+node tools/tower-clips.js merchant     # only the merchant
 ```
 
 This needs Node 22 or newer, Chrome, and Python with Pillow. Set `CHROME` or `PYTHON` if they aren't found.

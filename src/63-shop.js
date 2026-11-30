@@ -1,5 +1,5 @@
 
-const SHOP = { R: 4.2, ry: PI / 4, wedges: 6, auto: 10, view: [10.5, 13], camY: -2.0, cardW: 2.2, cardH: 2.9, cardGap: 2.45, cardY: 1.35, cardZ: 4.2 };
+const SHOP = { R: 8.4, ry: PI / 4, wedges: 10, auto: 10, view: [16.8, 20.8], camY: -3.2, cardW: 2.2, cardH: 2.9, cardK: 1.6, cardGap: 3.9, cardY: 2.15, cardZ: 6.7, hills: 1.4, rough: .3 };
 const _shv = { x: 0, z: 0 };
 
 // gem: lasts until the run is lost; bottle: next level only; scroll: one use in battle
@@ -51,10 +51,10 @@ function shopW(lx, lz) { const c = Math.cos(SHOP.ry), s = Math.sin(SHOP.ry); _sh
 function buildShop(bio, seed) {
   applyBiomePalette(bio);
   const rng = makeRng(seed * 7919 + 3); soupRng = makeRng(seed * 131 + 9);
-  const sd = seed % 997, RAD = SHOP.R, NW = SHOP.wedges, SEG = 8, NA = NW * SEG, NR = 6;
+  const sd = seed % 997, RAD = SHOP.R, NW = SHOP.wedges, SEG = 8, NA = NW * SEG, NR = 12;
   const shop = { group: new THREE.Group(), pieces: [], flames: [], lights: [], slots: [], bio, t: 0, lit: false, ready: false, leaving: false, auto: SHOP.auto, igniteAt: 0, k: 0 };
-  const edge = a => RAD * (1 + .16 * (vnoise(Math.cos(a) * 1.6 + 3, Math.sin(a) * 1.6, sd) - .5));
-  const hTop = (x, z) => { const r = Math.hypot(x, z); return (fbm(x * .35 + sd, z * .35, sd, 2) - .5) * .3 * smooth(1.6, 3.4, r) - .3 * Math.pow(smooth(2.6, RAD * 1.1, r), 2); };
+  const edge = a => RAD * (1 + SHOP.rough * (vnoise(Math.cos(a) * 1.6 + 3, Math.sin(a) * 1.6, sd) - .5) + .1 * (vnoise(Math.cos(a) * 5 + 1, Math.sin(a) * 5, sd + 2) - .5));
+  const hTop = (x, z) => { const r = Math.hypot(x, z); return (fbm(x * .35 + sd, z * .35, sd, 2) - .5) * .3 * smooth(1.6, 3.4, r) + (fbm(x * .2 + sd, z * .2 + 5, sd + 1, 3) - .35) * SHOP.hills * smooth(3.2, 6.5, r) - .5 * Math.pow(smooth(5, RAD * 1.1, r), 2); };
   const strata = bio.strata.map(h => C(h));
   const topCol = (x, z) => { const n = fbm(x * .5 + 7, z * .5, sd + 3, 2), r = Math.hypot(x, z); let c = mixC(COL.grassD, COL.grass, n); c = mixC(c, COL.moss, smooth(.55, .8, fbm(x * .9, z * .9 + 4, sd + 5, 2)) * .6); return mixC(c, COL.earth, smooth(.9, .3, r / RAD) * .55 + smooth(.8, 1, r / RAD) * .5); };
 
@@ -68,7 +68,7 @@ function buildShop(bio, seed) {
         const r0 = i / NR, r1 = (i + 1) / NR, A = P(r0, a1, e1), B = P(r1, a1, e1), Cc = P(r1, a0, e0), D = P(r0, a0, e0), mx = (B[0] + D[0]) / 2, mz = (B[2] + D[2]) / 2, c = topCol(mx, mz);
         S.tri(A, B, Cc, c, L_DIRT, .95); if (i) S.tri(A, Cc, D, c, L_DIRT, .95);
       }
-      const ring = (k, a, e) => { const u = k / 5, rr2 = e * (1 - Math.pow(u, 1.25) * .97) * (1 + .1 * (vnoise(a * 3 + k, k * 2.3, sd + 9) - .5)), y = k === 0 ? hTop(Math.cos(a) * e, Math.sin(a) * e) : -.25 - u * 3.4 * (1 + .25 * (vnoise(a * 2.2, k, sd + 11) - .5)); return [Math.cos(a) * rr2, y, Math.sin(a) * rr2]; };
+      const ring = (k, a, e) => { const u = k / 5, rr2 = e * (1 - Math.pow(u, 1.25) * .97) * (1 + .2 * (vnoise(a * 3 + k, k * 2.3, sd + 9) - .5)), y = k === 0 ? hTop(Math.cos(a) * e, Math.sin(a) * e) : -.25 - u * 5.5 * (1 + .45 * (vnoise(a * 2.2, k, sd + 11) - .5)); return [Math.cos(a) * rr2, y, Math.sin(a) * rr2]; };
       for (let k = 0; k < 5; k++) { const A = ring(k, a0, e0), B = ring(k, a1, e1), Cc = ring(k + 1, a1, e1), D = ring(k + 1, a0, e0), c = mulC(strata[(k * 3 + j) % strata.length], .85 + .25 * rng()); S.tri(A, B, Cc, c, L_ROCK, .9); S.tri(A, Cc, D, c, L_ROCK, .9); }
     }
     const am = (wi + .5) / NW * TAU;
@@ -109,15 +109,19 @@ function buildShop(bio, seed) {
 
   const trees = bio.trees.map(t => t[0]);
   for (let i = 0; i < 3; i++) {
-    const a = -HPI + (i - 1) * .75 + rng.range(-.15, .15), r = RAD * rng.range(.72, .82), lx = Math.cos(a) * r, lz = Math.sin(a) * r * .9 - .4, kind = trees[i % trees.length], [, , h0, h1] = bio.trees[i % trees.length];
+    const a = -HPI + (i - 1) * .75 + rng.range(-.15, .15), r = 4.2 * rng.range(.72, .82), lx = Math.cos(a) * r, lz = Math.sin(a) * r * .9 - .4, kind = trees[i % trees.length], [, , h0, h1] = bio.trees[i % trees.length];
     struct(lx, lz, T => PROP[kind](T, rng, rng.range(h0, h1) * .85), 'tree');
   }
-  for (let k = 0; k < 18; k++) {
-    const a = rng() * TAU, r = RAD * rng.range(.62, .95), x = Math.cos(a) * r, z = Math.sin(a) * r, T = new Soup(); T.rock(rng.range(.15, .4), 0, 0, 0, mulC(COL.stone, .8 + .35 * rng()), {});
+  for (let i = 0; i < 7; i++) {
+    const a = -PI * .1 - i / 6 * PI * .8 + rng.range(-.12, .12), r = RAD * rng.range(.55, .8), kind = trees[i % trees.length], [, , h0, h1] = bio.trees[i % trees.length];
+    struct(Math.cos(a) * r, Math.sin(a) * r, T => PROP[kind](T, rng, rng.range(h0, h1) * .9), 'tree');
+  }
+  for (let k = 0; k < 70; k++) {
+    const a = rng() * TAU, r = RAD * rng.range(.62, .95), x = Math.cos(a) * r, z = Math.sin(a) * r, T = new Soup(); T.rock(rng() < .2 ? rng.range(.5, .9) : rng.range(.15, .4), 0, 0, 0, mulC(COL.stone, .8 + .35 * rng()), {});
     chunkAt(x, z).merge(T, { p: [x, hTop(x, z) - .05, z] });
   }
-  for (let k = 0; k < 40; k++) {
-    const a = rng() * TAU, r = RAD * Math.sqrt(rng.range(.08, .85)), x = Math.cos(a) * r, z = Math.sin(a) * r;
+  for (let k = 0; k < 150; k++) {
+    const a = rng() * TAU, r = RAD * Math.sqrt(rng.range(.02, .85)), x = Math.cos(a) * r, z = Math.sin(a) * r;
     const lx = x * Math.cos(-SHOP.ry) + z * Math.sin(-SHOP.ry), lz = -x * Math.sin(-SHOP.ry) + z * Math.cos(-SHOP.ry);
     if (lz < .9 && lz > -1.2 && Math.abs(lx) < 3) continue;
     const T = new Soup(); PROP.tuft(T, rng); chunkAt(x, z).merge(T, { p: [x, hTop(x, z), z], ry: rng() * TAU });
@@ -246,9 +250,9 @@ function updateShop(dt) {
       if (S.bought === i) c.gone = Math.min(1, c.gone + dt * .8);
       c.lift = damp(c.lift, S.sel === i ? .3 : S.hot === i ? .15 : 0, 10, dt);
       const e = easeOutBack(Math.min(1, c.show)) * (1 - c.gone);
-      c.g.scale.setScalar(Math.max(.001, e)); c.g.position.y = c.y0 + c.lift + c.gone * 1.4 + Math.sin(S.t * 1.3 + i) * .05;
+      c.g.scale.setScalar(Math.max(.001, e * SHOP.cardK)); c.g.position.y = c.y0 + c.lift + c.gone * 1.4 + Math.sin(S.t * 1.3 + i) * .05;
       c.g.rotation.set(-CAM.elev, CAM.yaw, 0); c.m.rotation.y = c.flip;
-      if (S.sel === i && c.show > .9) FX.add.push(c.g.position.x, c.g.position.y, c.g.position.z, 3.4, 3.9, 0, 0, 1, .7, .3, .1, 2, 0, 0, 0);
+      if (S.sel === i && c.show > .9) FX.add.push(c.g.position.x, c.g.position.y, c.g.position.z, 3.4 * SHOP.cardK, 3.9 * SHOP.cardK, 0, 0, 1, .7, .3, .1, 2, 0, 0, 0);
     });
   }
   if (S.k > .5) for (const s of S.slots) {
