@@ -113,7 +113,7 @@ function updateRipples(dt) {
   for (const p of B.pieces) {
     if (p.kind !== 'chunk') continue;
     let h = 0;
-    for (const r of RIP) { const d = Math.hypot(p.cx - r.x, p.cz - r.z), u = r.t - d / speed, R = reach * r.k; if (d < R && u > 0 && u < dur) h += amp * r.k * r.h * (1 - d / R) * Math.sin(PI * u / dur); }
+    for (const r of RIP) { const d = Math.hypot(p.cx - r.x, p.cz - r.z), u = r.t - d / speed, R = reach * r.k; if (d < R && u > 0 && u < dur) h += amp * r.k * r.h * (1 - d / R) * Math.sin(2 * PI * u / dur); }
     p.lift = h; p.mesh.position.y = p.cy + h;
   }
   for (const t of G.towers) {
