@@ -95,10 +95,8 @@ const UI = (() => {
       if (PAN[e.code] && !e.ctrlKey && !e.metaKey && !e.altKey) { U.keys.add(e.code); e.preventDefault(); }
       if (e.repeat) return; audioGesture(); U.keepAwake(); U.touch = false;
       const k = e.key;
-      if (G.phase === 'shop' && k >= '1' && k <= '3') { selectCard(+k - 1); e.preventDefault(); }
+      if (G.phase === 'shop' && k >= '1' && k <= '3') { if (!buyCard(+k - 1)) deny(); e.preventDefault(); }
       else if (k >= '1' && k <= '3') { setSpeed(+k); e.preventDefault(); }
-      else if (k === 'Enter' && G.phase === 'shop' && G.shop && G.shop.selBp) { doBuyBp(); e.preventDefault(); }
-      else if (k === 'Enter' && G.phase === 'shop' && G.shop && G.shop.sel >= 0) { doBuy(); e.preventDefault(); }
       else if (k === ' ' || k === 'Enter') { if (G.phase === 'shop') doContinue(); else if (k === ' ') togglePause(); e.preventDefault(); }
       else if (k === 'q' || k === 'Q') { doScroll(); }
       else if (k === 'n' || k === 'N') { callWave(); }
@@ -116,8 +114,6 @@ const UI = (() => {
     });
   }
   const PAN = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1], KeyA: [1, 0], KeyD: [-1, 0], KeyW: [0, 1], KeyS: [0, -1] };
-  function doBuyBp() { const S = G.shop; if (S && buyBlueprint(S.selBp)) buzz(12); else sfx('uiDeny', CAM.x, CAM.z, .5); }
-  function doBuy() { const S = G.shop; if (S && buyCard(S.sel)) buzz(12); else sfx('uiDeny', CAM.x, CAM.z, .5); }
   function doScroll() { if (useScroll()) buzz(12); else sfx('uiDeny', CAM.x, CAM.z, .5); }
   function doContinue() { if (continueShop()) { sfx('uiClick', CAM.x, CAM.z, .8); buzz(10); } }
   const DBG = [['Quick win', () => G.phase === 'play', quickWin], ['Add gold', () => true, openGold], ['Unlock all', () => G.unlocked.size < TOWER_KINDS.length, unlockAll]];
@@ -432,29 +428,23 @@ const UI = (() => {
           PX.icon(c, d.icon, bx + Math.round((bw - iw * s) / 2), by + 4 * s, s, 1);
           const cw2 = 10 * s + tw('' + price), cx0 = bx + Math.round((bw - cw2) / 2);
           PX.icon(c, 'coin', cx0, by + bh - LH - 2 * s, s, ok ? 1 : .5); text('' + price, cx0 + 10 * s, by + bh - LH - 2 * s, ok ? COLR.amber : COLR.red);
-          const fn = U.bpFn[kd] || (U.bpFn[kd] = () => selectBlueprint(kd));
+          const fn = U.bpFn[kd] || (U.bpFn[kd] = () => tapBlueprint(kd));
           U.hud.push({ id: 'bp' + kd, x: bx, y: by, w: bw, h: bh, hot, fn, hud: true }); if (hot) { U.hudHot = true; S.hotBp = kd; }
           bx += bw + gp;
         }
       }
       const f = S.bought >= 0 ? -1 : S.sel >= 0 ? S.sel : tch ? -1 : S.hot, bpF = S.selBp || (!tch && S.sel < 0 ? S.hotBp : null);
-      let pT = null, pN = '', pD = null, pP = 0, pSel = false, pBuy = null, pHint = '';
-      if (bpF) { const d = TOWER[bpF]; pT = d.name + ' blueprint'; pN = 'Unlocks it for this run'; pD = d.desc; pP = blueprintPrice(); pSel = S.selBp === bpF; pBuy = doBuyBp; pHint = tch ? 'Tap it to choose' : 'Click to choose'; }
-      else if (f >= 0) { const cd = S.cards[f], it = cd.item; pT = it.name; pN = ITEM_NOTE[it.type]; pD = it.desc; pP = cd.price; pSel = S.sel === f; pBuy = doBuy; pHint = tch ? 'Tap the card to choose' : 'Click to choose (1-3)'; }
+      let pT = null, pN = '', pD = null, pP = 0;
+      if (bpF) { const d = TOWER[bpF]; pT = d.name + ' blueprint'; pN = 'Unlocks it for this run'; pD = d.desc; pP = blueprintPrice(); }
+      else if (f >= 0) { const cd = S.cards[f], it = cd.item; pT = it.name; pN = ITEM_NOTE[it.type]; pD = it.desc; pP = cd.price; }
       if (pT) {
-        const ok = G.gold >= pP, sel = pSel, bh = LH + pad * 2 - s;
-        const blbl = ok ? 'Buy for ' + pP : 'Need ' + pP + ' gold', hint = pHint;
-        let w = Math.max(tw(pT), tw(pN), tw(blbl), tw(hint)); for (const l of pD) w = Math.max(w, tw(l)); w += pad * 2;
-        const h = pad * 2 + LH * (2 + pD.length) + s + (sel ? bh + g3 : LH), x = Math.round(W / 2 - w / 2), y = yUp - h;
-        plate(x, y, w, h, { bd: sel ? COLR.bdHi : '#8a6a3a' }); text(pT, x + pad, y + pad - s, COLR.amber); text(pN, x + pad, y + pad - s + LH, COLR.dim);
+        const ok = G.gold >= pP, line = ok ? (tch ? 'Tap again to buy for ' : 'Click to buy for ') + pP : 'Need ' + pP + ' gold';
+        let w = Math.max(tw(pT), tw(pN), 10 * s + tw(line)); for (const l of pD) w = Math.max(w, tw(l)); w += pad * 2;
+        const h = pad * 2 + LH * (3 + pD.length) + s, x = Math.round(W / 2 - w / 2), y = yUp - h;
+        plate(x, y, w, h, { bd: ok ? COLR.bdHi : '#8a6a3a' }); text(pT, x + pad, y + pad - s, COLR.amber); text(pN, x + pad, y + pad - s + LH, COLR.dim);
         for (let j = 0; j < pD.length; j++) text(pD[j], x + pad, y + pad + LH * (2 + j), COLR.tx);
         const yb = y + pad + LH * (2 + pD.length) + s;
-        if (sel) {
-          const hot = ok && over(x + pad, yb, w - pad * 2, bh), down = U.press === 'buy';
-          plate(x + pad, yb + (down ? s : 0), w - pad * 2, bh, hot || down ? { bd: COLR.bdHi, bg: COLR.bg2 } : ok ? { bd: '#8a6a3a' } : {});
-          PX.icon(c, 'coin', x + pad * 2, yb + Math.round((bh - 8 * s) / 2) + (down ? s : 0), s, ok ? 1 : .5); text(blbl, x + pad * 2 + 10 * s, yb + pad - s + (down ? s : 0), ok ? COLR.tx : COLR.red);
-          U.hud.push({ id: 'buy', x: x + pad, y: yb, w: w - pad * 2, h: bh, hot, fn: pBuy, hud: true }); if (hot) U.hudHot = true;
-        } else text(hint, x + pad, yb, COLR.dim);
+        PX.icon(c, 'coin', x + pad, yb, s, ok ? 1 : .5); text(line, x + pad + 10 * s, yb, ok ? COLR.ok : COLR.red);
         yUp = y - g3;
       } else {
         const a = sat(G.phaseT * 1.2), l1 = 'The merchant\'s camp', l2 = 'Next: ' + S.bio.name, w = Math.max(tw(l1), tw(l2)) + pad * 2, h = LH * 2 + pad * 2;

@@ -1,3 +1,5 @@
+> **Note:** This is a fork of [kevintngo/cinderwatch](https://github.com/kevintngo/cinderwatch). All credit for the original game goes there. I'm just using Claude to extend on the idea, because I found it pretty fun to play.
+
 # Cinderwatch
 
 A self-playing 3D isometric tower defense in a single HTML file.

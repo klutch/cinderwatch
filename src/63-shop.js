@@ -146,7 +146,7 @@ function buildShop(bio, seed) {
     if (!it) return;
     const p = toWorld(stall, (i - 1) * SHOP.cardGap, SHOP.cardY, SHOP.cardZ), g = new THREE.Group(); g.position.set(p[0], p[1], p[2]); g.rotation.order = 'YXZ'; g.scale.setScalar(.001);
     const m = new THREE.Mesh(cardGeo(C(ITEM_COL[type])), MAT.world); m.rotation.y = PI; g.add(m); shop.group.add(g);
-    const idx = shop.cards.length; shop.cards.push({ fn: () => selectCard(idx), item: it, price: itemPrice(it), g, m, y0: p[1], flip: PI, lift: 0, show: 0, gone: 0, faced: false, rect: { x: 0, y: 0, w: 0, h: 0 }, kw: -1, lines: null, k: 1 });
+    const idx = shop.cards.length; shop.cards.push({ fn: () => tapCard(idx), item: it, price: itemPrice(it), g, m, y0: p[1], flip: PI, lift: 0, show: 0, gone: 0, faced: false, rect: { x: 0, y: 0, w: 0, h: 0 }, kw: -1, lines: null, k: 1 });
   });
   R.scene.add(shop.group);
   return shop;
@@ -168,8 +168,17 @@ function cardRect(c) {
   const r = c.rect; r.x = Math.round(x0); r.y = Math.round(y0); r.w = Math.round(x1 - x0); r.h = Math.round(y1 - y0); return r;
 }
 function cardOpen(S, i) { const c = S.cards[i]; return c && c.flip < .3 && c.show > .9 && S.bought < 0 && !S.leaving; }
-function selectCard(i) { const S = G.shop; if (!S || !cardOpen(S, i)) return; S.sel = S.sel === i ? -1 : i; S.selBp = null; sfx('uiHover', CAM.x, CAM.z, .8); }
-function selectBlueprint(kind) { const S = G.shop; if (!S || S.leaving || G.unlocked.has(kind)) return; S.selBp = S.selBp === kind ? null : kind; S.sel = -1; sfx('uiHover', CAM.x, CAM.z, .8); }
+// touch has no hover, so the first tap shows the details
+function tapCard(i) {
+  const S = G.shop; if (!S || !cardOpen(S, i)) return;
+  if (UI.touch && S.sel !== i) { S.sel = i; S.selBp = null; sfx('uiHover', CAM.x, CAM.z, .8); return; }
+  if (!buyCard(i)) sfx('uiDeny', CAM.x, CAM.z, .5);
+}
+function tapBlueprint(kind) {
+  const S = G.shop; if (!S || S.leaving || G.unlocked.has(kind)) return;
+  if (UI.touch && S.selBp !== kind) { S.selBp = kind; S.sel = -1; sfx('uiHover', CAM.x, CAM.z, .8); return; }
+  if (!buyBlueprint(kind)) sfx('uiDeny', CAM.x, CAM.z, .5);
+}
 function buyBlueprint(kind) {
   const S = G.shop; if (!S || G.phase !== 'shop' || S.leaving || !kind || G.unlocked.has(kind)) return false;
   const p = blueprintPrice(); if (G.gold < p) return false;
