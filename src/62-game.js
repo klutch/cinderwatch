@@ -92,12 +92,15 @@ function upgradeTower(t, byPlayer) {
   if (!t || t.lvl >= 2 || t.state !== 'active' || G.phase !== 'play') return false; const c = t.def.cost[t.lvl + 1]; if (G.gold < c) return false;
   G.gold -= c; UI.goldShown = Math.min(UI.goldShown, G.gold); t.upgrade(); UI.ping(t.x, t.y, t.z, byPlayer); return true;
 }
+const SELL_BACK = .25;
+// work not yet started (placed while paused) is refunded in full
+function sellValue(t) { const last = t.def.cost[t.lvl]; return t.state !== 'active' && t.bt === 0 ? Math.round((t.spent - last) * SELL_BACK + last) : Math.round(t.spent * SELL_BACK); }
 function sellTower(t) {
-  if (!t || !t.alive || G.phase !== 'play') return false; const refund = Math.round(t.spent * .6);
+  if (!t || !t.alive || G.phase !== 'play') return false; const refund = sellValue(t);
   G.gold += refund; t.sell(); const i = G.towers.indexOf(t); if (i >= 0) G.towers.splice(i, 1); return true;
 }
 function autoSell(t, i) {
-  const refund = Math.round(t.spent * .6); t.sell(); G.towers.splice(i, 1);
+  const refund = sellValue(t); t.sell(); G.towers.splice(i, 1);
   dropCoins(t.x, t.y + 1.6, t.z, refund, Math.min(8, 2 + Math.round(refund / 60)));
 }
 
