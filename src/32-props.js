@@ -219,7 +219,7 @@ const PROP = {
   },
   // counter faces +z; canopy stripes alternate col and col2
   stall(S, rng, w, d, col, col2) {
-    const wd = COL.woodD, wl = COL.woodL, hB = 2.35, hF = 1.95, z0 = -d / 2, z1 = d / 2;
+    const wd = COL.woodD, wl = COL.woodL, hB = 3.1, hF = 2.75, z0 = -d / 2, z1 = d / 2;
     for (const sx of [-1, 1]) { S.box(.1, hB, .1, sx * w / 2, hB / 2, z0, wd, { l: L_WOOD }); S.box(.1, hF, .1, sx * w / 2, hF / 2, z1, wd, { l: L_WOOD }); }
     S.box(w - .1, .9, .12, 0, .45, z1 - .02, COL.wood, { l: L_WOOD }); S.box(w + .1, .08, .44, 0, .94, z1 - .12, wl, { l: L_WOOD });
     for (let i = 0; i < 5; i++) S.box(.03, .82, .02, -w / 2 + .25 + i * (w - .5) / 4, .45, z1 + .05, wd, { l: L_WOOD });

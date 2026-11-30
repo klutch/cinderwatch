@@ -1672,7 +1672,7 @@ const PROP = {
   },
   // counter faces +z; canopy stripes alternate col and col2
   stall(S, rng, w, d, col, col2) {
-    const wd = COL.woodD, wl = COL.woodL, hB = 2.35, hF = 1.95, z0 = -d / 2, z1 = d / 2;
+    const wd = COL.woodD, wl = COL.woodL, hB = 3.1, hF = 2.75, z0 = -d / 2, z1 = d / 2;
     for (const sx of [-1, 1]) { S.box(.1, hB, .1, sx * w / 2, hB / 2, z0, wd, { l: L_WOOD }); S.box(.1, hF, .1, sx * w / 2, hF / 2, z1, wd, { l: L_WOOD }); }
     S.box(w - .1, .9, .12, 0, .45, z1 - .02, COL.wood, { l: L_WOOD }); S.box(w + .1, .08, .44, 0, .94, z1 - .12, wl, { l: L_WOOD });
     for (let i = 0; i < 5; i++) S.box(.03, .82, .02, -w / 2 + .25 + i * (w - .5) / 4, .45, z1 + .05, wd, { l: L_WOOD });
@@ -4293,7 +4293,7 @@ function updatePhase(dt) {
 }
 
 
-const SHOP = { R: 4.2, ry: PI / 4, wedges: 6, auto: 10, view: [10.5, 13], camY: -1.4, cardW: 2.2, cardH: 2.9, cardGap: 2.45, cardY: 2.3, cardZ: 2.5 };
+const SHOP = { R: 4.2, ry: PI / 4, wedges: 6, auto: 10, view: [10.5, 13], camY: -2.0, cardW: 2.2, cardH: 2.9, cardGap: 2.45, cardY: 1.35, cardZ: 4.2 };
 const _shv = { x: 0, z: 0 };
 
 // gem: lasts until the run is lost; bottle: next level only; scroll: one use in battle
@@ -4373,7 +4373,7 @@ function buildShop(bio, seed) {
   const toWorld = (o, lx, ly, lz) => { const c = Math.cos(SHOP.ry), s = Math.sin(SHOP.ry); return [o.x + lx * c + lz * s, o.y + ly, o.z - lx * s + lz * c]; };
 
   const cA = mixC(COL.clothR, C(0xb03a2a), .5), cB = C(0xe8dcc0);
-  const stall = struct(0, -1.0, T => {
+  const stall = struct(0, -.4, T => {
     PROP.stall(T, rng, 2.6, 1.1, cA, cB); T.box(.8, .22, .45, 0, .11, -.1, COL.woodD, { l: L_WOOD });
     const glass = [C(0x60e080), C(0xe05050), C(0x60a0ff), C(0xf0c040)];
     for (let i = 0; i < 6; i++) { const x = -1.05 + i * .42, g = glass[i % 4]; T.cyl(.06, .2, x, 1.65, -.45, g, { n: 6, emis: .35, jit: 0 }); T.cyl(.025, .07, x, 1.79, -.45, COL.woodL, { n: 4 }); }
@@ -4392,9 +4392,9 @@ function buildShop(bio, seed) {
     for (let k = 0; k <= 6; k++) { const a = k / 6 * PI, y = .95 + Math.sin(a) * .55, z = Math.cos(a) * .5; T.box(1.5, .05, .3, -.05, y, z, COL.clothT, { l: L_CLOTH, r: [a - HPI, 0, 0], emis: .02 }); }
   });
   struct(2.0, -.7, T => { PROP.crate(T, -.2, 0, 0, .55, rng, .3); PROP.crate(T, -.15, .55, .05, .4, rng, -.2); PROP.barrel(T, .45, 0, -.25, 1, rng); PROP.sack(T, .35, 0, .35, 1, rng); PROP.sack(T, .65, 0, .1, .85, rng); });
-  struct(-1.6, .55, T => { PROP.barrel(T, 0, 0, 0, .9, rng); PROP.sack(T, .45, 0, .1, .9, rng); PROP.crate(T, -.1, .48, 0, .3, rng, .5); });
+  struct(-2.0, 1.25, T => { PROP.barrel(T, 0, 0, 0, .9, rng); PROP.sack(T, .45, 0, .1, .9, rng); PROP.crate(T, -.1, .48, 0, .3, rng, .5); });
   struct(2.4, .55, T => PROP.rack(T, 0, 0, 0, rng));
-  const lampL = struct(-1.6, -.25, T => PROP.lantern(T, 0, 0, 0, 2.0)), lampR = struct(1.55, -.25, T => PROP.lantern(T, 0, 0, 0, 2.0));
+  const lampL = struct(-1.6, .35, T => PROP.lantern(T, 0, 0, 0, 2.0)), lampR = struct(1.55, .35, T => PROP.lantern(T, 0, 0, 0, 2.0));
   const fire = struct(.9, 1.7, T => { const f = PROP.campfire(T, 0, 0, 0, rng); T.seg([-.9, .14, -.35], [-.55, .14, .45], .13, .12, COL.bark, { l: L_WOOD, n: 6 }); return f; });
   struct(-1.2, 2.3, T => PROP.signpost(T, rng));
 
@@ -4410,7 +4410,7 @@ function buildShop(bio, seed) {
   for (let k = 0; k < 40; k++) {
     const a = rng() * TAU, r = RAD * Math.sqrt(rng.range(.08, .85)), x = Math.cos(a) * r, z = Math.sin(a) * r;
     const lx = x * Math.cos(-SHOP.ry) + z * Math.sin(-SHOP.ry), lz = -x * Math.sin(-SHOP.ry) + z * Math.cos(-SHOP.ry);
-    if (lz < .3 && lz > -1.8 && Math.abs(lx) < 3) continue;
+    if (lz < .9 && lz > -1.2 && Math.abs(lx) < 3) continue;
     const T = new Soup(); PROP.tuft(T, rng); chunkAt(x, z).merge(T, { p: [x, hTop(x, z), z], ry: rng() * TAU });
   }
 
@@ -4503,7 +4503,8 @@ function updateShop(dt) {
     if (!S.leaving) S.dealT += dt;
     S.cards.forEach((c, i) => {
       const faceUp = !S.leaving && S.dealT > .5 + i * .6 && (S.bought < 0 || S.bought === i);
-      c.show = Math.min(1, c.show + dt * (S.leaving ? -3 : 3)); if (S.leaving) c.show = Math.max(0, c.show);
+      const away = S.leaving || (S.bought >= 0 && S.bought !== i && c.flip > 2.8);
+      c.show = Math.max(0, Math.min(1, c.show + dt * (away ? -3 : 3)));
       c.flip = damp(c.flip, faceUp ? 0 : PI, 7, dt);
       if (!c.faced && c.flip < HPI) { c.faced = true; sfx('uiClick', CAM.x, CAM.z, .7); }
       if (S.bought === i) c.gone = Math.min(1, c.gone + dt * .8);
