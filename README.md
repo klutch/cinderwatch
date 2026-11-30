@@ -12,15 +12,47 @@
 
 ### Towers
 
-<table>
-<tr><td><img src="media/towers/archer.webp" alt="Archer tower"></td><td><b>Archer tower</b><br>Fast flaming arrows that hit ground and air monsters. Its range is now longer than the bombard's.</td></tr>
-<tr><td><img src="media/towers/bombard.webp" alt="Bombard"></td><td><b>Bombard</b><br>Slow shells that burst and hurt everything nearby. Ground only, and it can't hit monsters right beside it.</td></tr>
-<tr><td><img src="media/towers/spire.webp" alt="Storm spire"></td><td><b>Storm spire</b><br>Chain lightning that jumps between monsters and slows them. Hits flyers. Needs a blueprint.</td></tr>
-<tr><td><img src="media/towers/guard.webp" alt="Guard post"></td><td><b>Guard post</b><br>Footmen who block the road and fight monsters hand to hand.</td></tr>
-<tr><td><img src="media/towers/flame.webp" alt="Flame thrower (new)"></td><td><b>Flame thrower (new)</b><br>Sprays fire in a cone at ground and air monsters. Anything caught burns for 5 seconds. Needs a blueprint.</td></tr>
-<tr><td><img src="media/towers/ice.webp" alt="Ice tower (new)"></td><td><b>Ice tower (new)</b><br>Sprays frost that slows monsters by 30% to 60% for 5 seconds. Bosses feel less of it. Needs a blueprint.</td></tr>
-<tr><td><img src="media/towers/ballista.webp" alt="Ballista (new)"></td><td><b>Ballista (new)</b><br>Giant bolts that pierce 2 to 4 monsters, ignore armor and knock them back. Aims for bosses first. Needs a blueprint.</td></tr>
-</table>
+<p align="center">
+  <img src="media/towers/archer.webp" alt="Archer tower" width="500"><br>
+  <b>Archer tower</b><br>
+  <sub>Fast flaming arrows that hit ground and air monsters. Its range is now longer than the bombard's.</sub>
+</p>
+
+<p align="center">
+  <img src="media/towers/bombard.webp" alt="Bombard" width="500"><br>
+  <b>Bombard</b><br>
+  <sub>Slow shells that burst and hurt everything nearby. Ground only, and it can't hit monsters right beside it.</sub>
+</p>
+
+<p align="center">
+  <img src="media/towers/spire.webp" alt="Storm spire" width="500"><br>
+  <b>Storm spire</b><br>
+  <sub>Chain lightning that jumps between monsters and slows them. Hits flyers. Needs a blueprint.</sub>
+</p>
+
+<p align="center">
+  <img src="media/towers/guard.webp" alt="Guard post" width="500"><br>
+  <b>Guard post</b><br>
+  <sub>Footmen who block the road and fight monsters hand to hand.</sub>
+</p>
+
+<p align="center">
+  <img src="media/towers/flame.webp" alt="Flame thrower (new)" width="500"><br>
+  <b>Flame thrower (new)</b><br>
+  <sub>Sprays fire in a cone at ground and air monsters. Anything caught burns for 5 seconds. Needs a blueprint.</sub>
+</p>
+
+<p align="center">
+  <img src="media/towers/ice.webp" alt="Ice tower (new)" width="500"><br>
+  <b>Ice tower (new)</b><br>
+  <sub>Sprays frost that slows monsters by 30% to 60% for 5 seconds. Bosses feel less of it. Needs a blueprint.</sub>
+</p>
+
+<p align="center">
+  <img src="media/towers/ballista.webp" alt="Ballista (new)" width="500"><br>
+  <b>Ballista (new)</b><br>
+  <sub>Giant bolts that pierce 2 to 4 monsters, ignore armor and knock them back. Aims for bosses first. Needs a blueprint.</sub>
+</p>
 
 - A run starts with the archer tower, bombard and guard post. The rest are unlocked by buying blueprints from the merchant.
 - Selling returns 25% of what you spent. Work you haven't started yet, such as a tower placed while paused, is refunded in full.
