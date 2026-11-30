@@ -6545,7 +6545,15 @@ function boot() {
   G.boardIndex = +(HASH.board || 0); G.level = +(HASH.level || 0);
   { const bi = HASH.biome === undefined ? -1 : BIOMES.findIndex(b => b.key === HASH.biome || b.name.toLowerCase() === String(HASH.biome).toLowerCase()); BIOME.start = (bi >= 0 ? bi : HASH.biome !== undefined && isFinite(+HASH.biome) ? +HASH.biome : HASH.seed ? 0 : Math.floor(Math.random() * BIOMES.length)) - G.boardIndex; }
   if (HASH.manual || HASH.ff || HASH.phase) { const B = G.B = buildBoard(G.boardSeed++, G.boardIndex++); R.scene.add(B.group); activateBoard(B, true); beginBattle(true); }
-  else setPhase('rise');
+  else {
+    setPhase('rise');
+    const culled = [];
+    G.B.group.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
+    for (const p of G.B.pieces) p.mesh.visible = true;
+    applyCamera(); renderFrame();
+    for (const p of G.B.pieces) p.mesh.visible = false;
+    for (const o of culled) o.frustumCulled = true;
+  }
   window.addEventListener('resize', resizeRenderer);
   window.addEventListener('orientationchange', () => setTimeout(resizeRenderer, 120));
   if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeRenderer);
@@ -6559,10 +6567,15 @@ function boot() {
   if (HASH.ff) { const n = Math.round(+HASH.ff * 30); for (let i = 0; i < n; i++) step(1 / 30); CAM.sx = CAM.fx; CAM.sz = CAM.fz; R.fade = 1; }
   if (HASH.phase) setPhase(HASH.phase);
   if (HASH.cam) { const c = HASH.cam.split(',').map(Number); window.__cw.lock = c; }
-  const ld = document.getElementById('load'); if (ld) ld.remove();
-  if (HASH.manual) return;
-  _last = performance.now();
-  requestAnimationFrame(frame);
+  const go = () => {
+    const ld = document.getElementById('load'); if (ld) ld.remove();
+    if (HASH.manual) return;
+    _last = performance.now();
+    requestAnimationFrame(frame);
+  };
+  const progs = R.renderer.info.programs || [];
+  const wait = () => { if (progs.every(p => p.isReady())) requestAnimationFrame(go); else setTimeout(wait, 10); };
+  if (G.phase === 'rise') wait(); else go();
 }
 function start() {
   try { boot(); }
