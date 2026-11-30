@@ -1,5 +1,5 @@
 
-const SHOP = { R: 4.2, ry: PI / 4, wedges: 6, auto: 6, view: [11, 14], camY: -1.4 };
+const SHOP = { R: 4.2, ry: PI / 4, wedges: 6, auto: 10, view: [11, 14], camY: -1.4 };
 const _shv = { x: 0, z: 0 };
 function shopW(lx, lz) { const c = Math.cos(SHOP.ry), s = Math.sin(SHOP.ry); _shv.x = lx * c + lz * s; _shv.z = -lx * s + lz * c; return _shv; }
 
