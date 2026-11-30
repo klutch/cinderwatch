@@ -268,7 +268,7 @@ class Tower {
   constructor(pad, kind, idx) {
     this.pad = pad; this.kind = kind; this.idx = idx; this.lvl = 0; this.def = TOWER[kind];
     this.x = pad.x; this.y = pad.y; this.z = pad.z; this.yaw = pad.face; this.cs = Math.cos(this.yaw); this.sn = Math.sin(this.yaw);
-    this.spent = this.def.cost[0]; this.state = 'build'; this.bt = 0; this.cool = rr(.2, .8); this.kills = 0; this.dealt = 0; this.alive = true; this.recent = 0;
+    this.spent = this.lastPaid = this.def.cost[0]; this.state = 'build'; this.bt = 0; this.cool = rr(.2, .8); this.kills = 0; this.dealt = 0; this.alive = true; this.recent = 0;
     this.group = new THREE.Group(); this.group.position.set(this.x, this.y, this.z); this.group.rotation.y = this.yaw; R.scene.add(this.group);
     this.pieces = []; this.staticMesh = null; this.scaf = null; this.flame = null; this.flame2 = null; this.archers = []; this.men = []; this.respawn = 0;
     this.em = { x: this.x, y: this.y + 3, z: this.z, r: 1, g: .56, b: .26, I: 0, range: 13, on: 0, alive: true, seed: rnd() * 50, spot: kind !== 'spire', dx: this.sn, dz: this.cs, fl: 1, _spot: 0 };
@@ -370,7 +370,7 @@ class Tower {
     this.gunYaw = this.yaw; this.gunPitch = 0;
     if (!this.puffs) { this.puffs = []; for (let i = 0; i < 40; i++) this.puffs.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 1, life: 1, s: 0, seed: 0 }); this.pi = 0; }
   }
-  upgrade() { if (this.lvl >= 2 || this.state !== 'active') return false; this.lvl++; this.spent += this.def.cost[this.lvl]; for (const m of this.men) m.lvlUp = true; this.begin(); return true; }
+  upgrade() { if (this.lvl >= 2 || this.state !== 'active') return false; this.lvl++; for (const m of this.men) m.lvlUp = true; this.begin(); return true; }
   sell() {
     this.alive = false; this.em.alive = false; this.em.on = 0; LT.emitters[this.idx] = null; this.pad.tower = null;
     for (let i = 0; i < 14; i++) { _tm.compose(_tv.set(this.x + rr(-.7, .7), this.y + rr(.3, 2.4), this.z + rr(-.7, .7)), _tq.set(rr(-1, 1), rr(-1, 1), rr(-1, 1), 1).normalize(), _ts.set(1, 1, 1)); addDebris(this.kind === 'archer' || this.kind === 'guard' ? KIT.plank : KIT.rubble, _tm, null, rr(-2, 2), rr(1, 4), rr(-2, 2), rr(3, 9), rr(2, 3.5)); }
@@ -420,7 +420,7 @@ class Tower {
         a.draw = a.cool < .34 ? Math.min(1, a.draw + dt * 3.6) : Math.max(0, a.draw - dt * 6);
         if (a.cool <= 0 && a.draw > .95) {
           a.cool = d.rate[lvl] * rr(.9, 1.12); a.draw = 0;
-          shootArrow(p.x + Math.sin(a.yaw) * .3, p.y + 1.0, p.z + Math.cos(a.yaw) * .3, tgt, d.dmg[lvl], this);
+          shootArrow(p.x + Math.sin(a.yaw) * .3, p.y + 1.0, p.z + Math.cos(a.yaw) * .3, tgt, d.dmg[lvl] * (perk('steel') ? 1.2 : 1), this);
           sfx('bow', p.x, p.z, .6, rnd());
         }
       } else { a.draw = Math.max(0, a.draw - dt * 3); a.yaw = angDamp(a.yaw, this.yaw + Math.sin(G.t * .5 + a.l[0] * 3) * .5, 2, dt); e.pitch = damp(e.pitch, 0, 4, dt); if (a.cool < .3) a.cool = .3; }
@@ -439,7 +439,7 @@ class Tower {
         this.cool = d.rate[lvl] * rr(.95, 1.08); this.recoil = 1;
         this.carriage.updateMatrixWorld(true); const mz = _tv.set(0, 0, this.mounts.gunLen - .2).applyMatrix4(this.barrel.matrixWorld);
         const gy = G.B.heightAt(q.x, q.z);
-        G.shells.push({ x0: mz.x, y0: mz.y, z0: mz.z, tx: q.x, ty: Math.max(gy, q.y - tgt.hitH) + .05, tz: q.z, t: 0, T, dmg: d.dmg[lvl], splash: d.splash[lvl], tower: this, x: mz.x, y: mz.y, z: mz.z, sm: 0, arc: 1.5 + dist * .2 });
+        G.shells.push({ x0: mz.x, y0: mz.y, z0: mz.z, tx: q.x, ty: Math.max(gy, q.y - tgt.hitH) + .05, tz: q.z, t: 0, T, dmg: d.dmg[lvl], splash: d.splash[lvl] * (perk('powder') ? 1.25 : 1), tower: this, x: mz.x, y: mz.y, z: mz.z, sm: 0, arc: 1.5 + dist * .2 });
         const dx = Math.sin(this.gunYaw), dz = Math.cos(this.gunYaw);
         lightFlash(mz.x, mz.y + .2, mz.z, 0xffc880, 420, .16, 15);
         fxTimed(5, mz.x + dx * .2, mz.y + .1, mz.z + dz * .2, 1.9, 1.9, 4, 3, 1.6, 1, .1); fxTimed(3, mz.x + dx * .3, mz.y + .12, mz.z + dz * .3, .9, .9, 4, 3.2, 2.2, 1, .2, { grow: .8 });
@@ -468,7 +468,7 @@ class Tower {
     if (c > .5 && rnd() < dt * 14 * c) { const a = rnd() * TAU; fxBolt([cp.x, cp.y, cp.z], [cp.x + Math.cos(a) * .7, cp.y + rr(-.5, .5), cp.z + Math.sin(a) * .7], .1, [.45, .7, 1.4], .035); }
     if (c >= 1 && tgt) {
       this.charge = 0; let from = [cp.x, cp.y, cp.z], cur = tgt, dmg = d.dmg[lvl]; const hit = [];
-      for (let j = 0; j < d.jumps[lvl] && cur; j++) {
+      for (let j = 0, nj = d.jumps[lvl] + (perk('coils') ? 1 : 0); j < nj && cur; j++) {
         hit.push(cur); const to = [cur.x, cur.y + cur.hitH, cur.z];
         fxBolt(from, to, .26 - j * .015, [.5, .78, 1.6], .1 - j * .008);
         fxSparks(to[0], to[1], to[2], 5, 3.5, 1.2, 2, 4, { grav: 3, size: .06 }); fxTimed(2, to[0], to[1], to[2], 1.6, 1.6, .5, .9, 2, .7, .16);
@@ -521,8 +521,8 @@ class Tower {
         if (m.dead || m.hp <= 0 || !m.vis || m.dying) continue; if (m.fly ? !d.air : !d.ground) continue;
         const ex = m.x - this.x, ez = m.z - this.z, l2 = ex * ex + ez * ez; if (l2 > r2) continue;
         const l = Math.sqrt(l2) || 1; if (ex * hx + ez * hz + m.rad < cc * l) continue;
-        if (ice) { freezeMonster(m, d.slow[lvl], d.slowT); hitMonster(m, d.dmg[lvl] * d.rate, 'frost', ex / l, ez / l, this); }
-        else { burnMonster(m, d.burn[lvl], d.burnT, this); hitMonster(m, d.dmg[lvl] * d.rate, 'fire', ex / l, ez / l, this); }
+        if (ice) { freezeMonster(m, Math.min(.85, d.slow[lvl] + (perk('frostbite') ? .1 : 0)), d.slowT); hitMonster(m, d.dmg[lvl] * d.rate, 'frost', ex / l, ez / l, this); }
+        else { burnMonster(m, d.burn[lvl] * (perk('oil') ? 1.5 : 1), d.burnT, this); hitMonster(m, d.dmg[lvl] * d.rate, 'fire', ex / l, ez / l, this); }
       }
       sfx(ice ? 'frost' : 'flame', this.x, this.z, .7, lvl / 2);
     }
@@ -537,7 +537,7 @@ class Tower {
       if (this.cool <= 0 && this.draw >= 1 && Math.abs(angDiff(this.gunYaw, want)) < .06) {
         this.cool = rate; this.recoil = 1; this.draw = 0;
         this.carriage.updateMatrixWorld(true); const mz = _tv.set(0, .66, this.zf + .2).applyMatrix4(this.carriage.matrixWorld);
-        shootBolt(mz.x, mz.y, mz.z, q.x, q.y, q.z, d.range[lvl], d.dmg[lvl], d.pierce[lvl], d.knock[lvl], this);
+        shootBolt(mz.x, mz.y, mz.z, q.x, q.y, q.z, d.range[lvl], d.dmg[lvl], d.pierce[lvl] + (perk('barbs') ? 1 : 0), d.knock[lvl], this);
         fxDust(mz.x, mz.y - .1, mz.z, 3, .5, { speed: 1.4, a: .35 }); sfx('ballista', this.x, this.z, 1, lvl / 2); FX.shake = Math.min(1, FX.shake + .06);
       }
     } else this.gunYaw = angDamp(this.gunYaw, this.yaw + Math.sin(G.t * .25 + this.idx) * .6, 1, dt);
@@ -562,7 +562,7 @@ function shootArrow(x, y, z, m, dmg, tower) {
 }
 function shootBolt(x, y, z, tx, ty, tz, range, dmg, pierce, knock, tower) {
   const ex = tx - x, ey = ty - y, ez = tz - z, l = Math.hypot(ex, ey, ez) || 1;
-  G.spears.push({ x, y, z, dx: ex / l, dy: ey / l, dz: ez / l, left: range + 2, sp: 24, dmg, pierce, knock, tower, hit: [null, null, null, null], nh: 0 });
+  G.spears.push({ x, y, z, dx: ex / l, dy: ey / l, dz: ez / l, left: range + 2, sp: 24, dmg, pierce, knock, tower, hit: [null, null, null, null, null], nh: 0 });
 }
 function arrowMatrix(x, y, z, dx, dy, dz) { _tq.setFromUnitVectors(_tz, _tv.set(dx, dy, dz).normalize()); return _tm.compose(_tv.set(x, y, z), _tq, _ts.set(1, 1, 1)); }
 function updateProjectiles(dt) {

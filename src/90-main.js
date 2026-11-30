@@ -80,7 +80,7 @@ function step(rdt) {
   const live = G.phase === 'play' || G.phase === 'defeat' || G.phase === 'clear';
   if (live) {
     updateWaves(dt); aiThink(dt);
-    for (const t of G.towers) if (t.alive) t.update(dt);
+    for (const t of G.towers) if (t.alive) t.update(G.boost === 'fury' ? dt * 1.25 : dt);
     updateUnits(dt);
     for (let i = G.mons.length - 1; i >= 0; i--) if (G.mons[i].dead) swapRemove(G.mons, i);
     updateProjectiles(dt);

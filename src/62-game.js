@@ -50,9 +50,11 @@ function endWave() {
   if (G.lives <= 6) G.press *= .9;
   G.press = clamp(G.press, .6, 2.2);
   G.gold += 24 + 9 * G.k + 10 * G.level;
+  if (perk('lender')) G.gold += Math.min(150, Math.floor(G.gold * .05));
 }
 function updateWaves(dt) {
   if (G.phase !== 'play') return;
+  G.bountyT = Math.max(0, G.bountyT - dt);
   const B = G.B;
   if (G.spawning) {
     G.waveT += dt;
@@ -83,18 +85,20 @@ function padCoverage(pad, range, air) {
   for (let i = 0; i < B.n; i += 2) if (dist2(pad.x, pad.z, B.px[i], B.pz[i]) < r2) c += PATH_STEP * 2;
   return c;
 }
+function costMul() { return (perk('guild') ? .9 : 1) * (G.boost === 'timber' ? .7 : 1); }
+function priceOf(def, lvl) { return Math.round(def.cost[lvl] * costMul()); }
 function buildTower(pad, kind, byPlayer) {
-  const def = TOWER[kind]; if (pad.tower || G.gold < def.cost[0] || G.phase !== 'play') return null;
-  G.gold -= def.cost[0]; UI.goldShown = Math.min(UI.goldShown, G.gold);
-  const t = new Tower(pad, kind, G.B.pads.indexOf(pad)); G.towers.push(t); UI.ping(pad.x, pad.y, pad.z, byPlayer); return t;
+  const def = TOWER[kind], c = priceOf(def, 0); if (pad.tower || G.gold < c || G.phase !== 'play') return null;
+  G.gold -= c; UI.goldShown = Math.min(UI.goldShown, G.gold);
+  const t = new Tower(pad, kind, G.B.pads.indexOf(pad)); t.spent = t.lastPaid = c; G.towers.push(t); UI.ping(pad.x, pad.y, pad.z, byPlayer); return t;
 }
 function upgradeTower(t, byPlayer) {
-  if (!t || t.lvl >= 2 || t.state !== 'active' || G.phase !== 'play') return false; const c = t.def.cost[t.lvl + 1]; if (G.gold < c) return false;
-  G.gold -= c; UI.goldShown = Math.min(UI.goldShown, G.gold); t.upgrade(); UI.ping(t.x, t.y, t.z, byPlayer); return true;
+  if (!t || t.lvl >= 2 || t.state !== 'active' || G.phase !== 'play') return false; const c = priceOf(t.def, t.lvl + 1); if (G.gold < c) return false;
+  G.gold -= c; UI.goldShown = Math.min(UI.goldShown, G.gold); t.upgrade(); t.spent += c; t.lastPaid = c; UI.ping(t.x, t.y, t.z, byPlayer); return true;
 }
 const SELL_BACK = .25;
 // work not yet started (placed while paused) is refunded in full
-function sellValue(t) { const last = t.def.cost[t.lvl]; return t.state !== 'active' && t.bt === 0 ? Math.round((t.spent - last) * SELL_BACK + last) : Math.round(t.spent * SELL_BACK); }
+function sellValue(t) { const last = t.lastPaid, rate = perk('charter') ? .4 : SELL_BACK; return t.state !== 'active' && t.bt === 0 ? Math.round((t.spent - last) * rate + last) : Math.round(t.spent * rate); }
 function sellTower(t) {
   if (!t || !t.alive || G.phase !== 'play') return false; const refund = sellValue(t);
   G.gold += refund; t.sell(); const i = G.towers.indexOf(t); if (i >= 0) G.towers.splice(i, 1); return true;
@@ -108,6 +112,11 @@ const AI = { think: .15, wait: 0, last: '' };
 function aiThink(dt) {
   if (G.phase !== 'play' || UI.playerActive()) return;
   AI.think -= dt; if (AI.think > 0) return; AI.think = .5;
+  if (G.scroll) {
+    const k = G.scroll, n = G.mons.length; let boss = null; for (const m of G.mons) if (m.def.boss && !m.dead) boss = m;
+    const go = k === 'rekindle' ? G.lives <= G.maxLives - 5 : k === 'bounty' ? G.spawning && G.waveT < 3 && G.queue.length > 8 : (boss && boss.prog > .45) || n > 22 || G.lives < G.maxLives * .5;
+    if (go) useScroll();
+  }
   const B = G.B, towers = G.towers.filter(t => t.alive), empty = B.pads.filter(p => !p.tower), N = towers.length;
   const cnt = { archer: 0, bombard: 0, spire: 0, guard: 0, flame: 0, ice: 0, ballista: 0 }; for (const t of towers) cnt[t.kind]++;
   const ideal = { archer: .28, bombard: .16, spire: .15, guard: .15, flame: .09, ice: .08, ballista: .09 };
@@ -129,12 +138,12 @@ function aiThink(dt) {
       for (const t of towers) { const d = Math.hypot(t.x - pad.x, t.z - pad.z); if (kind === 'guard' && t.kind !== 'guard' && d < t.range + 1.5) syn += .16; if (kind !== 'guard' && t.kind === 'guard' && d < def.range[0] + 1) syn += kind === 'flame' ? .35 : .2; if (t.kind === kind && d < 6) syn -= .12; if (kind === 'ice' && t.kind !== 'ice' && t.kind !== 'guard' && d < 6) syn += .08; }
       if (kind === 'guard') { sc *= .8 + .5 * rel; for (const t of towers) if (t.kind === 'guard' && Math.abs(t.pad.s - pad.s) < 9) syn -= .5; }
       sc *= 1 + syn;
-      opts.push({ sc, cost: def.cost[0], act: 'build', kind, pad });
+      opts.push({ sc, cost: priceOf(def, 0), act: 'build', kind, pad });
     }
   }
   for (const t of towers) {
     if (t.state !== 'active' || t.lvl >= 2) continue;
-    const c = t.def.cost[t.lvl + 1], use = sat(t.recent / 60);
+    const c = priceOf(t.def, t.lvl + 1), use = sat(t.recent / 60);
     let sc = (.5 + use * .9 + (t.lvl === 0 ? .12 : 0)) * (N >= 4 ? 1.25 : .7) * (empty.length === 0 ? 1.6 : 1) * (110 / c);
     if (t.kind === 'archer') sc *= 1 + air * .06; if (t.kind === 'spire' || t.kind === 'ballista') sc *= 1 + armor * .05;
     opts.push({ sc, cost: c, act: 'up', t });
@@ -154,6 +163,7 @@ function aiThink(dt) {
 
 function setPhase(p) {
   G.phase = p; G.phaseT = 0;
+  if (p === 'clear' || p === 'defeat') { G.boost = null; G.bountyT = 0; }
   if (p === 'clear') { G.advance = true; UI.banner('The pass holds', 3.2, false); UI.closeMenu(); G.towers.sort((a, b) => a.pad.s - b.pad.s); const n = G.towers.length; for (let i = 0; i < n; i++) G.towers[i].sellAt = .5 + i * Math.min(.18, 1.4 / n); }
   if (p === 'defeat') { UI.banner('The beacon is out', 4.2, true); UI.closeMenu(); sfx('beaconOut', G.B.beacon.x, G.B.beacon.z, 1.2); fxEmbers(G.B.beacon.x, G.B.beacon.y, G.B.beacon.z, 60, .8); for (let i = 0; i < 14; i++) fxSmoke(G.B.beacon.x + rr(-.4, .4), G.B.beacon.y + rr(0, 1), G.B.beacon.z + rr(-.4, .4), rr(-.3, .3), rr(.8, 2), rr(-.3, .3), rr(2, 4), 1, 2, .2, .2, .22, .6, { drag: .5, rise: .2 }); }
   if (p === 'crumble') startCrumble();
@@ -195,7 +205,7 @@ function activateBoard(B, lit) {
   G.padCov = null;
 }
 function beginBattle(first) {
-  G.lives = G.maxLives; G.gold = (G.carry ? G.gold : 0) + 300 + 80 * G.level; G.carry = false; G.bountyMul = 1 + .18 * G.level; G.dmgMul = 1.55 + .2 * G.level; G.press = lerp(G.press, 1, .5); UI.goldShown = G.gold; G.k = 0; G.leaks = 0; G.leakTypes = {}; G.spawning = false; G.bossWave = false; G.nextIn = first ? .9 : 1.6; G.queue = []; AI.think = .15; AI.wait = 0;
+  G.lives = G.maxLives + (G.boost === 'ward' ? 5 : 0); G.gold = (G.carry ? G.gold : 0) + 300 + 80 * G.level; G.carry = false; G.bountyMul = (1 + .18 * G.level) * (G.boost === 'lucky' ? 1.5 : 1); G.dmgMul = 1.55 + .2 * G.level; G.press = lerp(G.press, 1, .5); UI.goldShown = G.gold; G.k = 0; G.leaks = 0; G.leakTypes = {}; G.spawning = false; G.bossWave = false; G.nextIn = first ? .9 : 1.6; G.queue = []; AI.think = .15; AI.wait = 0;
   G.phase = 'play'; G.phaseT = 0; G.paused = true;
 }
 function fallStep(pieces, t) {
@@ -227,13 +237,13 @@ function updatePhase(dt) {
   updateBiomeLook(dt); const inShop = G.phase === 'shop' || G.phase === 'shopOut'; LT.envK = damp(LT.envK, G.phase === 'crumble' || inShop ? 0 : (G.phase === 'rise' && t < 2.4 ? 0 : 1), 2, dt); LT.beaconMul = damp(LT.beaconMul, B.bio.beacon || 1, 2, dt);
   const want = G.phase === 'defeat' || inShop ? 0 : (G.phase === 'rise' ? (t > B.igniteAt ? 1 : 0) : 1);
   LT.beaconOn = damp(LT.beaconOn, want, want ? 3 : 1.6, dt);
-  LT.beaconLevel = damp(LT.beaconLevel, G.lives / G.maxLives, 3, dt);
+  LT.beaconLevel = damp(LT.beaconLevel, Math.min(1, G.lives / G.maxLives), 3, dt);
   if (B.beaconFlame) { const f = B.beaconFlame, lv = LT.beaconLevel; f.on = LT.beaconOn; f.size = 2.35 * (.42 + .58 * lv) * (1 - .32 * LT.beaconGutter); f.embers = 1 + 2 * lv + 6 * LT.beaconGutter; }
   for (let i = 1; i < B.flames.length; i++) B.flames[i].on = LT.beaconOn;
   if (G.phase === 'clear') { for (let i = G.towers.length - 1; i >= 0; i--) if (t >= G.towers[i].sellAt) autoSell(G.towers[i], i); if (t > 2.6) setPhase('crumble'); }
   else if (G.phase === 'defeat') {
     for (const tw of G.towers) { tw.em.on = damp(tw.em.on, 0, 1.5 + tw.idx * .15, dt); if (tw.flame) tw.flame.on = tw.em.on; if (tw.flame2) tw.flame2.on = tw.em.on; }
-    if (t > 4.4) { G.level = 0; G.press = Math.max(.8, G.press * .85); G.run++; setPhase('crumble'); }
+    if (t > 4.4) { G.level = 0; G.press = Math.max(.8, G.press * .85); G.run++; resetRun(); setPhase('crumble'); }
   } else if (G.phase === 'crumble') {
     const done = fallStep(B.pieces, t);
     if (done || t > 5.2) { if (G.advance) { G.level++; G.advance = false; G.carry = true; setPhase('shop'); } else setPhase('rise'); }
@@ -242,7 +252,12 @@ function updatePhase(dt) {
     if (riseStep(S.pieces, t) && !S.igniteAt) S.igniteAt = t + .3;
     if (S.igniteAt && t > S.igniteAt && !S.lit) { S.lit = true; sfx('ignite', 0, 0, 1, .4); lightFlash(0, 2, 0, 0xffa050, 900, .5, 22); S.merchant.cast = 1; }
     if (S.lit && t > S.igniteAt + .8) S.ready = true;
-    if (S.ready && !UI.playerActive()) { S.auto -= dt; if (S.auto <= 0) continueShop(); }
+    if (S.ready && !UI.playerActive()) {
+      S.aiT += dt;
+      if (S.aiT > 3 && !S.aiDone) { S.aiDone = true; if (S.bought < 0 && S.sel < 0) S.sel = aiPickCard(S); }
+      if (S.aiT > 4.2 && S.sel >= 0 && S.bought < 0) buyCard(S.sel);
+      S.auto -= dt; if (S.auto <= 0) continueShop();
+    }
   } else if (G.phase === 'shopOut') {
     if (fallStep(G.shop.pieces, t) || t > 4) { disposeShop(); setPhase('rise'); }
   } else if (G.phase === 'rise') {

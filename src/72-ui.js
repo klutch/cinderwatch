@@ -95,8 +95,11 @@ const UI = (() => {
       if (PAN[e.code] && !e.ctrlKey && !e.metaKey && !e.altKey) { U.keys.add(e.code); e.preventDefault(); }
       if (e.repeat) return; audioGesture(); U.keepAwake(); U.touch = false;
       const k = e.key;
-      if (k >= '1' && k <= '' + TOWER_KINDS.length) { pickKind(TOWER_KINDS[+k - 1]); e.preventDefault(); }
+      if (G.phase === 'shop' && k >= '1' && k <= '3') { selectCard(+k - 1); e.preventDefault(); }
+      else if (k >= '1' && k <= '' + TOWER_KINDS.length) { pickKind(TOWER_KINDS[+k - 1]); e.preventDefault(); }
+      else if (k === 'Enter' && G.phase === 'shop' && G.shop && G.shop.sel >= 0) { doBuy(); e.preventDefault(); }
       else if (k === ' ' || k === 'Enter') { if (G.phase === 'shop') doContinue(); else if (k === ' ') togglePause(); e.preventDefault(); }
+      else if (k === 'q' || k === 'Q') { doScroll(); }
       else if (k === 'n' || k === 'N') { callWave(); }
       else if (k === 'Escape') { U.closeMenu(); U.mon = null; }
       else if (k === 'u' || k === 'U') { const t = (U.menu && U.menu.tower) || (U.hover && U.hover.tower); if (t) { touchInput(); doUpgrade(t); } }
@@ -112,6 +115,8 @@ const UI = (() => {
     });
   }
   const PAN = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1], KeyA: [1, 0], KeyD: [-1, 0], KeyW: [0, 1], KeyS: [0, -1] };
+  function doBuy() { const S = G.shop; if (S && buyCard(S.sel)) buzz(12); else sfx('uiDeny', CAM.x, CAM.z, .5); }
+  function doScroll() { if (useScroll()) buzz(12); else sfx('uiDeny', CAM.x, CAM.z, .5); }
   function doContinue() { if (continueShop()) { sfx('uiClick', CAM.x, CAM.z, .8); buzz(10); } }
   const DBG = [['Quick win', () => G.phase === 'play', quickWin], ['Add gold', () => true, openGold]];
   function quickWin() {
@@ -372,6 +377,10 @@ const UI = (() => {
       sq('debug', xl, zb, () => { U.dbg = !U.dbg; sfx('uiClick', CAM.x, CAM.z, .6); }, 'Debug', (x, y) => PX.icon(c, 'bug', x + Math.round((zb - iw3 * k) / 2), y + Math.round((zb - ih3 * k) / 2), k, 1), U.dbg);
       U.dbgX = xl; xl += zb + g3;
     } else U.dbg = false;
+    if (G.scroll && G.phase === 'play') {
+      const it = itemByKey(G.scroll), k = Math.max(s, Math.floor(zb / 12)), [iw4, ih4] = PX.iconSize('scroll');
+      sq('scroll', xl, zb, doScroll, it.name + (tch ? '' : ' (Q)'), (x, y) => PX.icon(c, 'scroll', x + Math.round((zb - iw4 * k) / 2), y + Math.round((zb - ih4 * k) / 2), k, 1), true); xl += zb + g3;
+    }
     let xr = Wr - 5 * s - zb; const cur = camZoomNow();
     if (nR === 3) { sq('full', xr, zb, toggleFull, 'Full screen', corners, false); xr -= zb + g3; }
     sq('zin', xr, zb, () => camZoomBy(1.5), 'Zoom in (+)', glyph('+', cur < 2.99 ? COLR.tx : '#5a5448'), false); xr -= zb + g3;
@@ -396,8 +405,43 @@ const UI = (() => {
         PX.text(c, lbl, W / 2, yC + pad + dy, k, hot ? '#ffe2a0' : '#ffd9a8', { align: 'c' });
         U.contRect = { id: 'cont', x: xC, y: yC, w, h, hot, fn: doContinue, hud: true }; U.hud.push(U.contRect); if (hot) U.hudHot = true; yUp -= h + g3;
       }
-      const a = sat(G.phaseT * 1.2), l1 = 'The merchant\'s camp', l2 = 'Next: ' + S.bio.name, w = Math.max(tw(l1), tw(l2)) + pad * 2, h = LH * 2 + pad * 2;
-      c.globalAlpha = a; plate(Math.round(W / 2 - w / 2), yUp - h, w, h); text(l1, W / 2, yUp - h + pad, COLR.amber, { align: 'c' }); text(l2, W / 2, yUp - h + pad + LH + s, COLR.dim, { align: 'c' }); c.globalAlpha = 1; yUp -= h + g3;
+      S.hot = -1;
+      for (let i = 0; i < S.cards.length; i++) {
+        const cd = S.cards[i]; if (cd.show < .9 || cd.flip > .35 || cd.gone > .05) continue;
+        const r = cardRect(cd), it = cd.item, mine = S.bought === i;
+        if (cd.kw !== r.w) {
+          cd.kw = r.w; const words = it.name.split(' '), fits = kk => words.every(wd => PX.measure(wd) * kk <= r.w - 6 * kk) && PX.measure(ITEM_LABEL[it.type]) * kk <= r.w - 4 * kk;
+          let k2 = s; while (k2 > 1 && !fits(k2)) k2--; cd.k = k2; cd.lines = []; let cur = '';
+          for (const wd of words) { const t = cur ? cur + ' ' + wd : wd; if (cur && PX.measure(t) * k2 > r.w - 6 * k2) { cd.lines.push(cur); cur = wd; } else cur = t; } if (cur) cd.lines.push(cur);
+        }
+        const k2 = cd.k, cx = r.x + r.w / 2, LHk = PX.LINE * k2 + k2, [iw, ih] = PX.iconSize(it.icon);
+        PX.text(c, ITEM_LABEL[it.type], cx, Math.round(r.y + r.h * .075 - PX.LINE * k2 / 2), k2, '#fff4dc', { align: 'c' });
+        PX.icon(c, it.icon, Math.round(cx - iw * k2 / 2), Math.round(r.y + r.h * .2), k2, 1);
+        let ty = Math.round(r.y + r.h * .2 + ih * k2 + 4 * k2); for (const l of cd.lines) { PX.text(c, l, cx, ty, k2, '#2a1e14', { align: 'c' }); ty += LHk; }
+        const pr = mine ? 'Bought' : '' + cd.price, ok = G.gold >= cd.price, cw = (mine ? 0 : 10 * k2) + PX.measure(pr) * k2, px0 = Math.round(cx - cw / 2), py0 = Math.round(r.y + r.h - PX.LINE * k2 - 6 * k2);
+        if (!mine) PX.icon(c, 'coin', px0, py0, k2, 1); PX.text(c, pr, px0 + (mine ? 0 : 10 * k2), py0, k2, mine || ok ? '#6a400c' : '#b02818');
+        if (S.bought < 0) { const hot = over(r.x, r.y, r.w, r.h); if (hot) { S.hot = i; U.hudHot = true; } U.hud.push({ id: 'card' + i, x: r.x, y: r.y, w: r.w, h: r.h, hot, fn: cd.fn, hud: true }); }
+      }
+      const f = S.bought >= 0 ? -1 : S.sel >= 0 ? S.sel : tch ? -1 : S.hot;
+      if (f >= 0) {
+        const cd = S.cards[f], it = cd.item, ok = G.gold >= cd.price, sel = S.sel === f, bh = LH + pad * 2 - s;
+        const blbl = ok ? 'Buy for ' + cd.price : 'Need ' + cd.price + ' gold', hint = tch ? 'Tap the card to choose' : 'Click to choose (1-3)';
+        let w = Math.max(tw(it.name), tw(ITEM_NOTE[it.type]), tw(blbl), tw(hint)); for (const l of it.desc) w = Math.max(w, tw(l)); w += pad * 2;
+        const h = pad * 2 + LH * (2 + it.desc.length) + s + (sel ? bh + g3 : LH), x = Math.round(W / 2 - w / 2), y = yUp - h;
+        plate(x, y, w, h, { bd: sel ? COLR.bdHi : '#8a6a3a' }); text(it.name, x + pad, y + pad - s, COLR.amber); text(ITEM_NOTE[it.type], x + pad, y + pad - s + LH, COLR.dim);
+        it.desc.forEach((l, j) => text(l, x + pad, y + pad + LH * (2 + j), COLR.tx));
+        const yb = y + pad + LH * (2 + it.desc.length) + s;
+        if (sel) {
+          const hot = ok && over(x + pad, yb, w - pad * 2, bh), down = U.press === 'buy';
+          plate(x + pad, yb + (down ? s : 0), w - pad * 2, bh, hot || down ? { bd: COLR.bdHi, bg: COLR.bg2 } : ok ? { bd: '#8a6a3a' } : {});
+          PX.icon(c, 'coin', x + pad * 2, yb + Math.round((bh - 8 * s) / 2) + (down ? s : 0), s, ok ? 1 : .5); text(blbl, x + pad * 2 + 10 * s, yb + pad - s + (down ? s : 0), ok ? COLR.tx : COLR.red);
+          U.hud.push({ id: 'buy', x: x + pad, y: yb, w: w - pad * 2, h: bh, hot, fn: doBuy, hud: true }); if (hot) U.hudHot = true;
+        } else text(hint, x + pad, yb, COLR.dim);
+        yUp = y - g3;
+      } else {
+        const a = sat(G.phaseT * 1.2), l1 = 'The merchant\'s camp', l2 = 'Next: ' + S.bio.name, w = Math.max(tw(l1), tw(l2)) + pad * 2, h = LH * 2 + pad * 2;
+        c.globalAlpha = a; plate(Math.round(W / 2 - w / 2), yUp - h, w, h); text(l1, W / 2, yUp - h + pad, COLR.amber, { align: 'c' }); text(l2, W / 2, yUp - h + pad + LH + s, COLR.dim, { align: 'c' }); c.globalAlpha = 1; yUp -= h + g3;
+      }
     }
     if (U.tip && !U.menu) {
       const d = MON[U.tip.type], a = sat(Math.min(U.tip.t * 4, (5.2 - U.tip.t) * 2)), head = (d.boss ? 'Boss: ' : 'New: ') + d.name, lines = wrap(d.tip, Math.min(boxW - pad * 2, 46 * 6 * s));
@@ -463,19 +507,19 @@ const UI = (() => {
         plate(px, py, wP, hP); text('Build here', px + mp, py + mp - s, COLR.amber);
         const bx0 = px + Math.round((wP - rowW) / 2), by0 = py + mp + LH + 3 * s;
         TOWER_KINDS.forEach((kind, i) => {
-          const d = TOWER[kind], can = G.gold >= d.cost[0], bx = bx0 + (i % cols) * (bwid + gapb), by = by0 + Math.floor(i / cols) * (bh + gapb);
+          const d = TOWER[kind], can = G.gold >= priceOf(d, 0), bx = bx0 + (i % cols) * (bwid + gapb), by = by0 + Math.floor(i / cols) * (bh + gapb);
           const r = button(bx, by, bwid, bh, 'b' + kind, can, () => { if (U.touch && m.sel !== kind) { m.sel = kind; sfx('uiHover', m.pad.x, m.pad.z, .8); } else doBuild(m.pad, kind); }, kind, m.sel === kind);
           const [iw, ih] = PX.iconSize(d.icon); PX.icon(c, d.icon, bx + Math.round((bwid - iw * s) / 2), by + 6 * s + r.dy, s, can ? 1 : .45);
           if (!tch) text('' + (i + 1), bx + 3 * s, by + 2 * s + r.dy, COLR.dim);
-          const cw2 = 8 * s + 2 * s + tw('' + d.cost[0]), cx0 = bx + Math.round((bwid - cw2) / 2);
-          PX.icon(c, 'coin', cx0, by + bh - LH - 3 * s + r.dy, s, can ? 1 : .5); text('' + d.cost[0], cx0 + 10 * s, by + bh - LH - 3 * s + r.dy, can ? COLR.amber : COLR.red);
+          const cw2 = 8 * s + 2 * s + tw('' + priceOf(d, 0)), cx0 = bx + Math.round((bwid - cw2) / 2);
+          PX.icon(c, 'coin', cx0, by + bh - LH - 3 * s + r.dy, s, can ? 1 : .5); text('' + priceOf(d, 0), cx0 + 10 * s, by + bh - LH - 3 * s + r.dy, can ? COLR.amber : COLR.red);
           if (r.lit) lit = kind;
         });
         const ls = lines(lit || fk), ty = by0 + gridH + 4 * s;
         text(ls[0], px + mp, ty, lit || fk ? COLR.tx : COLR.dim); text(ls[1], px + mp, ty + LH + s, COLR.dim); if (ls[2]) text(ls[2], px + mp, ty + LH * 2 + s, COLR.dim);
-        if (tch && m.sel) { const can = G.gold >= TOWER[m.sel].cost[0]; text(can ? 'Tap again to build' : 'Not enough gold yet', px + mp, ty + LH * 3 + 2 * s, can ? COLR.amber : COLR.red); }
+        if (tch && m.sel) { const can = G.gold >= priceOf(TOWER[m.sel], 0); text(can ? 'Tap again to build' : 'Not enough gold yet', px + mp, ty + LH * 3 + 2 * s, can ? COLR.amber : COLR.red); }
       } else {
-        const t = m.tower, d = t.def, maxed = t.lvl >= 2, upc = maxed ? 0 : d.cost[t.lvl + 1], can = !maxed && G.gold >= upc && t.state === 'active', refund = sellValue(t), L1 = t.lvl + 1;
+        const t = m.tower, d = t.def, maxed = t.lvl >= 2, upc = maxed ? 0 : priceOf(d, t.lvl + 1), can = !maxed && G.gold >= upc && t.state === 'active', refund = sellValue(t), L1 = t.lvl + 1;
         const ul = maxed ? 'Max level' : 'Upgrade ' + upc, sl = m.sellArm ? 'Confirm +' + refund : 'Sell +' + refund, iw9 = 9 * s, bw3 = Math.max(tw(ul), tw(sl), tw('Confirm +' + refund)) + iw9 + 11 * s, bh = (tch ? 24 : 15) * s, by0 = Math.round((bh - LH) / 2);
         const st = t.kind === 'guard' ? d.n[t.lvl] + ' footmen · ' + d.hp[t.lvl] + ' health' : 'Range ' + d.range[t.lvl].toFixed(1) + ' · Damage ' + d.dmg[t.lvl];
         const nx = maxed ? t.kills + ' kills' : (t.kind === 'guard' ? 'Next: ' + d.n[L1] + ' footmen · ' + d.hp[L1] + ' health' : 'Next: range ' + d.range[L1].toFixed(1) + ' · damage ' + d.dmg[L1]);

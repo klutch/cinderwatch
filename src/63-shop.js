@@ -1,6 +1,48 @@
 
-const SHOP = { R: 4.2, ry: PI / 4, wedges: 6, auto: 10, view: [11, 14], camY: -1.4 };
+const SHOP = { R: 4.2, ry: PI / 4, wedges: 6, auto: 10, view: [10.5, 13], camY: -1.4, cardW: 2.2, cardH: 2.9, cardGap: 2.45, cardY: 2.3, cardZ: 2.5 };
 const _shv = { x: 0, z: 0 };
+
+// gem: lasts until the run is lost; bottle: next level only; scroll: one use in battle
+const ITEMS = {
+  gem: [
+    { key: 'steel', name: 'Steel arrowheads', icon: 'archer', base: 180, desc: ['Archers do 20% more', 'damage.'] },
+    { key: 'powder', name: 'Black powder', icon: 'bombard', base: 180, desc: ['Bombard blasts are', '25% wider.'] },
+    { key: 'coils', name: 'Copper coils', icon: 'spire', base: 180, desc: ['Storm spire lightning', 'jumps once more.'] },
+    { key: 'drill', name: 'Drill sergeant', icon: 'guard', base: 160, desc: ['Footmen have 30%', 'more health.'] },
+    { key: 'oil', name: 'Lamp oil', icon: 'flamer', base: 170, desc: ['Flame thrower burns', 'do 50% more damage.'] },
+    { key: 'frostbite', name: 'Frostbite', icon: 'ice', base: 170, desc: ['Ice towers slow', '10% more.'] },
+    { key: 'barbs', name: 'Barbed bolts', icon: 'ballista', base: 190, desc: ['Ballista bolts pierce', 'one more monster.'] },
+    { key: 'stones', name: 'Beacon stones', icon: 'flame', base: 200, desc: ['The beacon holds', '5 more lives.'] },
+    { key: 'charter', name: 'Trade charter', icon: 'sell', base: 150, desc: ['Towers sell back', 'for 40%.'] },
+    { key: 'guild', name: 'Builders guild', icon: 'upgrade', base: 220, desc: ['Towers and upgrades', 'cost 10% less.'] },
+    { key: 'lender', name: 'Moneylender', icon: 'coin', base: 200, desc: ['After each wave, earn', '5% of your gold.'] },
+  ],
+  bottle: [
+    { key: 'fury', name: 'Oil of fury', icon: 'potion', base: 120, desc: ['All towers act 25%', 'faster.'] },
+    { key: 'lucky', name: 'Lucky coin', icon: 'coin', base: 110, desc: ['Monsters drop 50%', 'more gold.'] },
+    { key: 'timber', name: 'Timber wagon', icon: 'potion', base: 120, desc: ['Towers and upgrades', 'cost 30% less.'] },
+    { key: 'tar', name: 'Tar pots', icon: 'potion', base: 100, desc: ['Monsters walk 15%', 'slower.'] },
+    { key: 'ward', name: 'Beacon ward', icon: 'potion', base: 90, desc: ['Start with 5', 'extra lives.'] },
+  ],
+  scroll: [
+    { key: 'firestorm', name: 'Firestorm', icon: 'scroll', base: 90, desc: ['Sets every monster', 'on fire.'] },
+    { key: 'nova', name: 'Frost nova', icon: 'scroll', base: 90, desc: ['Freezes every monster', 'for 4 seconds.'] },
+    { key: 'meteor', name: 'Meteor', icon: 'scroll', base: 100, desc: ['A huge blast on the', 'leading monsters.'] },
+    { key: 'rekindle', name: 'Rekindle', icon: 'scroll', base: 80, desc: ['Gives back 5 lives.'] },
+    { key: 'bounty', name: 'Bounty', icon: 'scroll', base: 80, desc: ['Double gold for', '20 seconds.'] },
+  ],
+};
+for (const type in ITEMS) for (const it of ITEMS[type]) it.type = type;
+const ITEM_KINDS = ['gem', 'bottle', 'scroll'];
+const ITEM_NOTE = { gem: 'Lasts until you lose', bottle: 'Next level only', scroll: 'Use once in battle' };
+const ITEM_LABEL = { gem: 'Lasting', bottle: 'Next level', scroll: 'One use' };
+const ITEM_COL = { gem: 0x3f78c0, bottle: 0x3f9a58, scroll: 0xc08a36 };
+const SLOT_GLOW = [[1.6, .4, .3], [1.5, 1.2, .7], [.5, .9, 1.7]];
+Object.assign(G, { perks: new Set(), boost: null, scroll: null, bountyT: 0 });
+function perk(k) { return G.perks.has(k); }
+function itemByKey(k) { for (const type in ITEMS) for (const it of ITEMS[type]) if (it.key === k) return it; return null; }
+function itemPrice(it) { return Math.round(it.base * (1 + .3 * Math.max(0, G.level - 1)) / 5) * 5; }
+function resetRun() { G.perks.clear(); G.maxLives = 20; G.boost = null; G.scroll = null; G.bountyT = 0; }
 function shopW(lx, lz) { const c = Math.cos(SHOP.ry), s = Math.sin(SHOP.ry); _shv.x = lx * c + lz * s; _shv.z = -lx * s + lz * c; return _shv; }
 
 function buildShop(bio, seed) {
@@ -95,8 +137,63 @@ function buildShop(bio, seed) {
   });
   const mp = toWorld(stall, 0, .22, -.1);
   shop.merchant = { x: mp[0], y: mp[1], z: mp[2], y0: mp[1], yaw: SHOP.ry, scale: 1.1, ph: 0, mv: 0, atk: -1, hood: true, robe: true, tint: [1, .86, .72], cast: 0, flash: 0, flinch: 0 };
+  shop.cards = []; shop.sel = -1; shop.hot = -1; shop.bought = -1; shop.dealT = 0; shop.aiT = 0;
+  ITEM_KINDS.forEach((type, i) => {
+    const pool = ITEMS[type].filter(it => type !== 'gem' || !perk(it.key)), it = pool[Math.floor(rnd() * pool.length)];
+    if (!it) return;
+    const p = toWorld(stall, (i - 1) * SHOP.cardGap, SHOP.cardY, SHOP.cardZ), g = new THREE.Group(); g.position.set(p[0], p[1], p[2]); g.rotation.order = 'YXZ'; g.scale.setScalar(.001);
+    const m = new THREE.Mesh(cardGeo(C(ITEM_COL[type])), MAT.world); m.rotation.y = PI; g.add(m); shop.group.add(g);
+    const idx = shop.cards.length; shop.cards.push({ fn: () => selectCard(idx), item: it, price: itemPrice(it), g, m, y0: p[1], flip: PI, lift: 0, show: 0, gone: 0, faced: false, rect: { x: 0, y: 0, w: 0, h: 0 }, kw: -1, lines: null, k: 1 });
+  });
   R.scene.add(shop.group);
   return shop;
+}
+function cardGeo(band) {
+  const S = new Soup(), W = SHOP.cardW, H = SHOP.cardH;
+  S.box(W, H, .05, 0, 0, 0, COL.woodD, { l: L_WOOD, jit: 0 });
+  S.box(W - .14, H - .14, .01, 0, 0, .03, C(0xd8c8a0), { l: L_PLAIN, emis: .3, jit: 0 }); S.box(W - .14, H * .13, .012, 0, H * .4, .032, band, { l: L_PLAIN, emis: .35, jit: 0 });
+  S.box(W - .14, H - .14, .01, 0, 0, -.03, C(0x5a1e1a), { l: L_PLAIN, emis: .25, jit: 0 }); S.box(W * .3, W * .3, .012, 0, 0, -.036, COL.gold, { l: L_METAL, emis: .4, r: [0, 0, PI / 4], jit: 0 });
+  return S.build();
+}
+const _cv = new THREE.Vector3();
+function cardRect(c) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; c.m.updateMatrixWorld(true);
+  for (let i = 0; i < 4; i++) {
+    _cv.set((i & 1 ? .5 : -.5) * (SHOP.cardW - .14), (i & 2 ? .5 : -.5) * (SHOP.cardH - .14), .04).applyMatrix4(c.m.matrixWorld).project(R.cam);
+    const x = (_cv.x * .5 + .5) * R.dw, y = (1 - (_cv.y * .5 + .5)) * R.dh; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  const r = c.rect; r.x = Math.round(x0); r.y = Math.round(y0); r.w = Math.round(x1 - x0); r.h = Math.round(y1 - y0); return r;
+}
+function cardOpen(S, i) { const c = S.cards[i]; return c && c.flip < .3 && c.show > .9 && S.bought < 0 && !S.leaving; }
+function selectCard(i) { const S = G.shop; if (!S || !cardOpen(S, i)) return; S.sel = S.sel === i ? -1 : i; sfx('uiHover', CAM.x, CAM.z, .8); }
+function buyCard(i) {
+  const S = G.shop; if (!S || G.phase !== 'shop' || !cardOpen(S, i)) return false;
+  const c = S.cards[i]; if (G.gold < c.price) return false;
+  G.gold -= c.price; UI.goldShown = Math.min(UI.goldShown, G.gold); S.bought = i; S.sel = -1;
+  const it = c.item;
+  if (it.type === 'gem') { G.perks.add(it.key); if (it.key === 'stones') { G.maxLives += 5; G.lives += 5; } }
+  else if (it.type === 'bottle') G.boost = it.key; else G.scroll = it.key;
+  sfx('coin', CAM.x, CAM.z, 1); sfx('buildDone', CAM.x, CAM.z, .8); S.merchant.cast = 1; UI.banner(it.name, 2.4, false);
+  return true;
+}
+function aiPickCard(S) {
+  let best = -1, bs = 0;
+  S.cards.forEach((c, i) => { if (G.gold < c.price) return; const sc = (c.item.type === 'gem' ? 3 : c.item.type === 'bottle' ? 2 : 1) * (G.gold - c.price >= 120 ? 1 : .4); if (sc > bs) { bs = sc; best = i; } });
+  return best;
+}
+function useScroll() {
+  const k = G.scroll; if (!k || G.phase !== 'play') return false;
+  let n = 0;
+  if (k === 'firestorm') { for (const m of G.mons) if (!m.dead && m.vis && !m.dying) { burnMonster(m, 10 + 5 * G.level, 5, null); fxEmbers(m.x, m.y + m.hitH, m.z, 4, .3); n++; } if (n) { sfx('ignite', CAM.x, CAM.z, 1, 1); FX.shake = Math.min(1, FX.shake + .3); } }
+  else if (k === 'nova') { for (const m of G.mons) if (!m.dead && m.vis && !m.dying) { freezeMonster(m, .85, 4); n++; } if (n) { sfx('frost', CAM.x, CAM.z, 1, 1); lightFlash(CAM.x, 6, CAM.z, 0x9fd0ff, 1600, .5, 40); } }
+  else if (k === 'meteor') {
+    let best = null; for (const m of G.mons) if (!m.dead && m.vis && !m.fly && !m.dying && (!best || m.prog > best.prog)) best = m;
+    if (best) { n = 1; explodeAt(best.x, best.y, best.z, 120 + 60 * G.level, 3, null); lightFlash(best.x, best.y + 2, best.z, 0xffa050, 2000, .5, 30); }
+  }
+  else if (k === 'rekindle') { if (G.lives < G.maxLives) { n = 1; G.lives = Math.min(G.maxLives, G.lives + 5); const b = G.B.beacon; fxEmbers(b.x, b.y, b.z, 40, .6); sfx('ignite', b.x, b.z, 1.2, 1); } }
+  else if (k === 'bounty') { n = 1; G.bountyT = 20; sfx('coin', CAM.x, CAM.z, 1); }
+  if (!n) return false;
+  UI.banner(itemByKey(k).name, 2.2, false); G.scroll = null; return true;
 }
 
 function updateShop(dt) {
@@ -108,8 +205,23 @@ function updateShop(dt) {
     m.y = m.y0 + (sp.mesh.position.y - sp.cy); m.ph += dt * .8; m.yaw = SHOP.ry + Math.sin(S.t * .4) * .25; m.cast = Math.max(0, m.cast - dt * .8);
     rigHuman(KIT.foot, SPEC.foot, m);
   }
+  if (S.ready || S.leaving) {
+    if (!S.leaving) S.dealT += dt;
+    S.cards.forEach((c, i) => {
+      const faceUp = !S.leaving && S.dealT > .5 + i * .6 && (S.bought < 0 || S.bought === i);
+      c.show = Math.min(1, c.show + dt * (S.leaving ? -3 : 3)); if (S.leaving) c.show = Math.max(0, c.show);
+      c.flip = damp(c.flip, faceUp ? 0 : PI, 7, dt);
+      if (!c.faced && c.flip < HPI) { c.faced = true; sfx('uiClick', CAM.x, CAM.z, .7); }
+      if (S.bought === i) c.gone = Math.min(1, c.gone + dt * .8);
+      c.lift = damp(c.lift, S.sel === i ? .3 : S.hot === i ? .15 : 0, 10, dt);
+      const e = easeOutBack(Math.min(1, c.show)) * (1 - c.gone);
+      c.g.scale.setScalar(Math.max(.001, e)); c.g.position.y = c.y0 + c.lift + c.gone * 1.4 + Math.sin(S.t * 1.3 + i) * .05;
+      c.g.rotation.set(-CAM.elev, CAM.yaw, 0); c.m.rotation.y = c.flip;
+      if (S.sel === i && c.show > .9) FX.add.push(c.g.position.x, c.g.position.y, c.g.position.z, 3.4, 3.9, 0, 0, 1, .7, .3, .1, 2, 0, 0, 0);
+    });
+  }
   if (S.k > .5) for (const s of S.slots) {
-    const tw = .6 + .4 * Math.sin(S.t * 3 + s.kind * 2), c = s.kind === 0 ? [1.6, .4, .3] : s.kind === 1 ? [1.5, 1.2, .7] : [.5, .9, 1.7];
+    const tw = .6 + .4 * Math.sin(S.t * 3 + s.kind * 2), c = SLOT_GLOW[s.kind];
     FX.add.push(s.x, s.y, s.z, .7, .7, 0, 0, c[0] * .5, c[1] * .5, c[2] * .5, .35 * tw * S.k, 2, 0, 0, 0);
     if (rnd() < dt * 2) fxPart(s.x + rr(-.12, .12), s.y + rr(-.05, .15), s.z + rr(-.12, .12), 0, rr(.1, .3), 0, rr(.4, .8), .05, c[0] * 1.5, c[1] * 1.5, c[2] * 1.5, { drag: 1, wob: 1 });
   }
