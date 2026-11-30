@@ -4,15 +4,17 @@ const UI = (() => {
     ctx: null, s: 3, bpFn: {}, insetTop: 0, goldShown: 0, hurt: 0, coins: [], msg: null, hover: null, menu: null, idle: 99, mx: -1, my: -1, inside: false,
     btns: [], hotBtn: null, press: null, gp: { sel: -1, t: 0, prev: [] , active: false }, goldBump: 0, deny: 0, hintT: 0, titleT: 0, rangeMesh: null, padMesh: null, soundRect: null, cmdRect: null, manual: true, moved: 99, focus: 0, slainBump: 0, lastSlain: 0,
     touch: false, ptrs: new Map(), gest: null, lastTap: { t: -9, x: 0, y: 0 }, waveRect: null, followRect: null, menuRect: null, wake: null, panning: false,
-    hud: [], tips: [], tip: null, mon: null, monHover: null, monMesh: null, monCard: {}, monRect: null, keys: new Set(), sndArmed: false, vvT: 0, vvN: 0,
+    hud: [], tips: [], logs: [], logSlide: 0, mon: null, monHover: null, monMesh: null, monCard: {}, monRect: null, keys: new Set(), sndArmed: false, vvT: 0, vvN: 0,
   };
   const COLR = { bg: 'rgba(9,11,17,0.86)', bg2: 'rgba(24,27,38,0.94)', bd: '#5d4c35', bdHi: '#e8b04a', tx: '#efe4cd', dim: '#a79e8a', amber: '#e8b04a', ember: '#ff8a3c', cold: '#8fc7ff', red: '#e5553c', dark: '#0b0d14', ok: '#9fd08a' };
+  const LOG = { life: 8, fade: 2, max: 5 }, LOGC = { wave: COLR.amber, leak: COLR.red, shop: COLR.ok, mon: COLR.amber, boss: COLR.ember };
   const _pv = new THREE.Vector3(), _o = new THREE.Vector3(), _d = new THREE.Vector3();
   function proj(x, y, z) { _pv.set(x, y, z).project(R.cam); return { x: (_pv.x * .5 + .5) * R.dw, y: (1 - (_pv.y * .5 + .5)) * R.dh }; }
   U.proj = proj;
   U.playerActive = () => U.manual;
   U.setManual = on => { U.manual = !!on; if (!on) U.menu = null; };
   U.banner = (text, dur, big) => { U.msg = { text, t: 0, dur, big }; };
+  U.log = (text, kind, sub) => { U.logs.push({ text, col: LOGC[kind] || COLR.tx, sub, t: 0, rows: null, ks: 0, kw: 0 }); if (U.logs.length > LOG.max) U.logs.shift(); };
   U.ping = (x, y, z, byPlayer) => { fxTimed(4, x, y + .12, z, 5, 5, byPlayer ? 1.0 : 1.5, byPlayer ? 1.4 : 1.1, byPlayer ? 1.8 : .5, .7, .55, { ground: true }); };
   U.closeMenu = () => { U.menu = null; };
   U.coinFrom = (x, y, z, value) => {
@@ -273,13 +275,15 @@ const UI = (() => {
     if (G.slain !== U.lastSlain) { U.lastSlain = G.slain; U.slainBump = 1; }
     { const dpr = R.dpr || 1, iw = n => PX.iconSize(n)[0], m3 = PX.measure('000'); let sc = Math.max(2, Math.round(clamp(Math.min(R.cssH / 430, R.cssW / 225), 1.6, 4) * dpr));
       let st = 4; for (const [ic, v] of [['flame', G.lives], ['coin', Math.floor(U.goldShown)], ['skull', G.slain]]) st += iw(ic) + 8 + Math.max(PX.measure('' + v), m3);
-      const cm = Math.max(iw('helm') + 3 + PX.measure('AI commander'), PX.measure(U.touch ? 'Tap a pad to play' : 'Click a pad to take over')) + 12, minS = Math.max(2, Math.ceil(1.3 * dpr));
+      const cm = Math.max(iw('helm') + 3 + PX.measure("You're in Command"), PX.measure(U.touch ? 'Tap a pad to play' : 'Click a pad to take over')) + 12, minS = Math.max(2, Math.ceil(1.3 * dpr));
       while (sc > minS && (st + cm + 13) * sc + R.safe[0] + R.safe[2] > R.dw) sc--;
       U.s = sc; }
     U.panning = !!(U.gest && U.gest.mode === 'pan');
     if (AU.ready && !U.ptrs.size) U.sndArmed = true;
     if (U.keys.size) { let kx = 0, ky = 0; for (const k of U.keys) { kx += PAN[k][0]; ky += PAN[k][1]; } if (kx || ky) { CAM.za = null; camPan(kx * R.dh * .9 * dt, ky * R.dh * .9 * dt); } }
-    if (U.tip) { U.tip.t += dt; if (U.tip.t > 5.2) U.tip = null; } else if (U.tips.length && U.titleT > 7.5) U.tip = { type: U.tips.shift(), t: 0 };
+    if (U.tips.length && U.titleT > 7.5) { const d = MON[U.tips.shift()]; U.log((d.boss ? 'Boss: ' : 'New: ') + d.name, d.boss ? 'boss' : 'mon', d.tip); }
+    for (let i = U.logs.length - 1; i >= 0; i--) { const e = U.logs[i]; e.t += dt; if (e.t >= LOG.life) U.logs.splice(i, 1); }
+    U.logSlide = damp(U.logSlide, 0, 10, dt);
     if (window.visualViewport && Math.abs(window.visualViewport.scale - 1) > .02) fixPageZoom();
     pollGamepad(dt);
     if (U.menu) { U.menu.t += dt; if ((U.menu.tower && !U.menu.tower.alive) || G.phase !== 'play') U.menu = null; else if (U.menu.pad.tower !== U.menu.tower) U.menu.tower = U.menu.pad.tower; }
@@ -330,7 +334,7 @@ const UI = (() => {
     if (G.phase === 'play') { if (!G.spawning && !G.bossWave && G.nextIn > 0) { sub = callable && (tch || over(U.waveRect ? U.waveRect.x : -1, U.waveRect ? U.waveRect.y : -1, U.waveRect ? U.waveRect.w : 0, U.waveRect ? U.waveRect.h : 0)) ? (tch ? 'Tap to call · +' : 'Call now · +') + Math.round(G.nextIn * 3) : 'Next wave in ' + Math.ceil(G.nextIn); frac = 1 - G.nextIn / 6.5; } else { const n = G.mons.length + G.queue.length; sub = n + ' on the road'; } }
     else sub = G.phase === 'defeat' ? 'The fire has died' : G.phase === 'clear' ? 'Boss defeated' : G.phase === 'shop' ? 'The merchant\'s camp' : 'A new pass awaits';
     const bw = PX.iconSize('banner')[0] * s, wW = Math.max(bw + 3 * s + tw(wn), tw(sub), tw('Next wave in 0'), tw('Tap to call · +00')) + pad * 2 + 4 * s, hW = LH * 2 + pad * 2 + s;
-    const you = U.playerActive(), ct = you ? 'You command' : 'AI commander', cs = tch ? (you ? 'Tap for the AI' : 'Tap a pad to play') : (you ? 'Click here for the AI' : 'Click a pad to take over');
+    const you = U.playerActive(), ct = you ? "You're in Command" : 'AI commander', cs = tch ? (you ? 'Tap for the AI' : 'Tap a pad to play') : (you ? 'Click here for the AI' : 'Click a pad to take over');
     const ic = you ? 'hand' : 'helm', icw = PX.iconSize(ic)[0] * s, cW = Math.max(icw + 3 * s + tw(ct), tw(cs)) + pad * 2 + 2 * s, xc = Wr - cW - 5 * s, g3 = 3 * s;
     const xw = Math.round(W / 2 - wW / 2);
     let yc = y0, yw = y0;
@@ -451,17 +455,17 @@ const UI = (() => {
         c.globalAlpha = a; plate(Math.round(W / 2 - w / 2), yUp - h, w, h); text(l1, W / 2, yUp - h + pad, COLR.amber, { align: 'c' }); text(l2, W / 2, yUp - h + pad + LH + s, COLR.dim, { align: 'c' }); c.globalAlpha = 1; yUp -= h + g3;
       }
     }
-    if (U.tip && !U.menu) {
-      const d = MON[U.tip.type], a = sat(Math.min(U.tip.t * 4, (5.2 - U.tip.t) * 2)), head = (d.boss ? 'Boss: ' : 'New: ') + d.name, lines = wrap(d.tip, Math.min(boxW - pad * 2, 46 * 6 * s));
-      let w = tw(head); for (const l of lines) w = Math.max(w, tw(l)); w += pad * 2; const h = LH * (lines.length + 1) + pad * 2 - s, x = Math.round((iL + Wr - w) / 2), y = yUp - h;
-      c.globalAlpha = a; plate(x, y, w, h, { bd: d.boss ? COLR.ember : '#8a6a3a' }); text(head, x + w / 2, y + pad - s, COLR.amber, { align: 'c' }); lines.forEach((l, k) => text(l, x + w / 2, y + pad - s + (k + 1) * LH, COLR.tx, { align: 'c' })); c.globalAlpha = 1; yUp = y - g3;
-    } else {
-      const first = U.titleT < 16, a = tch ? sat(Math.min(U.titleT - 7.2, first ? 1 : 3 - U.moved, U.manual && !first ? 0 : 1, 62 - U.titleT)) : sat(Math.min(U.titleT - 7.2, 3 - Math.min(U.moved, U.idle > 20 ? U.moved : 0) + (U.titleT < 18 ? 8 : 0)));
-      if (a > .02 && !U.menu && G.phase === 'play') {
-        const parts = tch ? ['Tap a pad to build', 'Tap a monster to see its card', 'Drag to look around', 'Pinch or double-tap to zoom'] : ['Click a pad to build', 'Click a monster to see its card', 'N calls the next wave', 'Wheel zooms, drag moves the view'];
-        let lines = [parts.join(' · ')]; if (tw(lines[0]) + pad * 2 > boxW) { lines = parts.length > 3 ? [parts.slice(0, 2).join(' · '), parts.slice(2).join(' · ')] : parts; if (lines.some(l => tw(l) + pad * 2 > boxW)) lines = parts; }
-        let w = 0; for (const l of lines) w = Math.max(w, tw(l)); w += pad * 2; const h = LH * lines.length + pad * 2 - s, hx = Math.round((iL + Wr - w) / 2), hy = yUp - h;
-        if (w <= boxW) { c.globalAlpha = a; plate(hx, hy, w, h); lines.forEach((l, k) => text(l, hx + w / 2, hy + pad - s + k * LH, COLR.dim, { align: 'c' })); c.globalAlpha = 1; }
+    if (!U.menu && U.logs.length) {
+      const maxW = Math.min(boxW, 60 * 6 * s), cx = Math.round((iL + Wr) / 2);
+      for (const e of U.logs) if (e.ks !== s || e.kw !== maxW) {
+        const first = !e.rows; e.ks = s; e.kw = maxW; e.rows = wrap(e.text, maxW).map(l => [l, e.col]);
+        if (e.sub) for (const l of wrap(e.sub, maxW)) e.rows.push([l, COLR.dim]);
+        if (first) U.logSlide += e.rows.length;
+      }
+      let y = yUp + Math.round(U.logSlide * LH);
+      for (let i = U.logs.length - 1; i >= 0; i--) {
+        const e = U.logs[i], a = sat(e.t * 4) * sat((LOG.life - e.t) / LOG.fade);
+        for (let k = e.rows.length - 1; k >= 0; k--) { y -= LH; text(e.rows[k][0], cx, y, e.rows[k][1], { align: 'c', outline: COLR.dark, alpha: a }); }
       }
     }
     for (let i = U.coins.length - 1; i >= 0; i--) {

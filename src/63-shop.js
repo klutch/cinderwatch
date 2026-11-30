@@ -39,7 +39,7 @@ const ITEM_LABEL = { gem: 'Lasting', bottle: 'Next level', scroll: 'One use' };
 const ITEM_COL = { gem: 0x3f78c0, bottle: 0x3f9a58, scroll: 0xc08a36 };
 const SLOT_GLOW = [[1.6, .4, .3], [1.5, 1.2, .7], [.5, .9, 1.7]];
 const BASIC_TOWERS = ['archer', 'bombard', 'guard'];
-const BLUEPRINT_PRICE = [150, 250, 400, 600];
+const BLUEPRINT_PRICE = [300, 500, 800, 1200];
 Object.assign(G, { perks: new Set(), boost: null, scroll: null, bountyT: 0, unlocked: new Set(BASIC_TOWERS) });
 function blueprintPrice() { return BLUEPRINT_PRICE[Math.min(BLUEPRINT_PRICE.length - 1, G.unlocked.size - BASIC_TOWERS.length)]; }
 function perk(k) { return G.perks.has(k); }
@@ -183,7 +183,7 @@ function buyBlueprint(kind) {
   const S = G.shop; if (!S || G.phase !== 'shop' || S.leaving || !kind || G.unlocked.has(kind)) return false;
   const p = blueprintPrice(); if (G.gold < p) return false;
   G.gold -= p; UI.goldShown = Math.min(UI.goldShown, G.gold); G.unlocked.add(kind); S.selBp = null;
-  sfx('coin', CAM.x, CAM.z, 1); sfx('buildDone', CAM.x, CAM.z, .8); S.merchant.cast = 1; UI.banner(TOWER[kind].name + ' unlocked', 2.4, false);
+  sfx('coin', CAM.x, CAM.z, 1); sfx('buildDone', CAM.x, CAM.z, .8); S.merchant.cast = 1; UI.banner(TOWER[kind].name + ' unlocked', 2.4, false); UI.log(TOWER[kind].name + ' blueprint bought · ' + p + ' gold', 'shop');
   return true;
 }
 function aiPickBlueprint() {
@@ -203,7 +203,7 @@ function buyCard(i) {
   const it = c.item;
   if (it.type === 'gem') { G.perks.add(it.key); if (it.key === 'stones') { G.maxLives += 5; G.lives += 5; } }
   else if (it.type === 'bottle') G.boost = it.key; else G.scroll = it.key;
-  sfx('coin', CAM.x, CAM.z, 1); sfx('buildDone', CAM.x, CAM.z, .8); S.merchant.cast = 1; UI.banner(it.name, 2.4, false);
+  sfx('coin', CAM.x, CAM.z, 1); sfx('buildDone', CAM.x, CAM.z, .8); S.merchant.cast = 1; UI.banner(it.name, 2.4, false); UI.log(it.name + ' bought · ' + c.price + ' gold', 'shop');
   return true;
 }
 function aiPickCard(S) {
@@ -223,7 +223,7 @@ function useScroll() {
   else if (k === 'rekindle') { if (G.lives < G.maxLives) { n = 1; G.lives = Math.min(G.maxLives, G.lives + 5); const b = G.B.beacon; fxEmbers(b.x, b.y, b.z, 40, .6); sfx('ignite', b.x, b.z, 1.2, 1); } }
   else if (k === 'bounty') { n = 1; G.bountyT = 20; sfx('coin', CAM.x, CAM.z, 1); }
   if (!n) return false;
-  UI.banner(itemByKey(k).name, 2.2, false); G.scroll = null; return true;
+  UI.banner(itemByKey(k).name, 2.2, false); UI.log(itemByKey(k).name + ' used', 'shop'); G.scroll = null; return true;
 }
 
 function updateShop(dt) {

@@ -43,14 +43,16 @@ function startWave() {
   G.k = G.k % 5 + 1; G.queue = buildWave(G.k, G.level); if (waveNumber() > G.best) { G.best = waveNumber(); try { localStorage.setItem('cinderwatch.best', '' + G.best); } catch (e) {} } G.waveT = 0; G.spawning = true; G.bossWave = G.k === 5; G.waveKills = 0; G.waveLeaks = 0; G.bossDown = false; G.trickle = 6; G.trickleN = 0;
   sfx(G.bossWave ? 'hornBoss' : 'horn', G.B.cave.x, G.B.cave.z, 1.1);
   UI.banner(G.bossWave ? 'Wave ' + waveNumber() + ' · ' + MON[bossType()].name : 'Wave ' + waveNumber(), G.bossWave ? 3.6 : 2.2, G.bossWave);
+  UI.log(G.bossWave ? 'Wave ' + waveNumber() + ' begins · ' + MON[bossType()].name + ' approaches' : 'Wave ' + waveNumber() + ' begins', 'wave');
 }
 function endWave() {
   const l = G.waveLeaks;
   if (l === 0) G.press *= 1.17; else if (l >= 6) G.press *= .8; else if (l >= 3) G.press *= .9;
   if (G.lives <= 6) G.press *= .9;
   G.press = clamp(G.press, .6, 2.2);
-  G.gold += 24 + 9 * G.k + 10 * G.level;
-  if (perk('lender')) G.gold += Math.min(150, Math.floor(G.gold * .05));
+  let bonus = 24 + 9 * G.k + 10 * G.level;
+  if (perk('lender')) bonus += Math.min(150, Math.floor((G.gold + bonus) * .05));
+  G.gold += bonus; UI.log('Wave ' + waveNumber() + ' bonus · +' + bonus + ' gold', 'wave');
 }
 function updateWaves(dt) {
   if (G.phase !== 'play') return;
@@ -90,11 +92,11 @@ function priceOf(def, lvl) { return Math.round(def.cost[lvl] * costMul()); }
 function buildTower(pad, kind, byPlayer) {
   const def = TOWER[kind], c = priceOf(def, 0); if (pad.tower || G.gold < c || G.phase !== 'play' || !G.unlocked.has(kind)) return null;
   G.gold -= c; UI.goldShown = Math.min(UI.goldShown, G.gold);
-  const t = new Tower(pad, kind, G.B.pads.indexOf(pad)); t.spent = t.lastPaid = c; G.towers.push(t); UI.ping(pad.x, pad.y, pad.z, byPlayer); return t;
+  const t = new Tower(pad, kind, G.B.pads.indexOf(pad)); t.spent = t.lastPaid = c; G.towers.push(t); UI.ping(pad.x, pad.y, pad.z, byPlayer); UI.log(def.name + ' built · ' + c + ' gold'); return t;
 }
 function upgradeTower(t, byPlayer) {
   if (!t || t.lvl >= 2 || t.state !== 'active' || G.phase !== 'play') return false; const c = priceOf(t.def, t.lvl + 1); if (G.gold < c) return false;
-  G.gold -= c; UI.goldShown = Math.min(UI.goldShown, G.gold); t.upgrade(); t.spent += c; t.lastPaid = c; UI.ping(t.x, t.y, t.z, byPlayer); return true;
+  G.gold -= c; UI.goldShown = Math.min(UI.goldShown, G.gold); t.upgrade(); t.spent += c; t.lastPaid = c; UI.ping(t.x, t.y, t.z, byPlayer); UI.log(t.def.name + ' upgraded to level ' + (t.lvl + 1) + ' · ' + c + ' gold'); return true;
 }
 const RIPPLE = { amp: 2.4, speed: 18, dur: .4, reach: 9, blast: .5, boss: 1.5, build: .25 }, RIP = [];
 let _ripOn = false;
@@ -128,7 +130,7 @@ const SELL_BACK = .25;
 function sellValue(t) { const last = t.lastPaid, rate = perk('charter') ? .4 : SELL_BACK; return t.state !== 'active' && t.bt === 0 ? Math.round((t.spent - last) * rate + last) : Math.round(t.spent * rate); }
 function sellTower(t) {
   if (!t || !t.alive || G.phase !== 'play') return false; const refund = sellValue(t);
-  G.gold += refund; t.sell(); const i = G.towers.indexOf(t); if (i >= 0) G.towers.splice(i, 1); return true;
+  G.gold += refund; UI.log(t.def.name + ' sold · +' + refund + ' gold'); t.sell(); const i = G.towers.indexOf(t); if (i >= 0) G.towers.splice(i, 1); return true;
 }
 function autoSell(t, i) {
   const refund = sellValue(t); t.sell(); G.towers.splice(i, 1);
@@ -192,8 +194,8 @@ function aiThink(dt) {
 function setPhase(p) {
   G.phase = p; G.phaseT = 0;
   if (p === 'clear' || p === 'defeat') { G.boost = null; G.bountyT = 0; }
-  if (p === 'clear') { G.advance = true; UI.banner('The pass holds', 3.2, false); UI.closeMenu(); G.towers.sort((a, b) => a.pad.s - b.pad.s); const n = G.towers.length; for (let i = 0; i < n; i++) G.towers[i].sellAt = .5 + i * Math.min(.18, 1.4 / n); }
-  if (p === 'defeat') { UI.banner('The beacon is out', 4.2, true); UI.closeMenu(); sfx('beaconOut', G.B.beacon.x, G.B.beacon.z, 1.2); fxEmbers(G.B.beacon.x, G.B.beacon.y, G.B.beacon.z, 60, .8); for (let i = 0; i < 14; i++) fxSmoke(G.B.beacon.x + rr(-.4, .4), G.B.beacon.y + rr(0, 1), G.B.beacon.z + rr(-.4, .4), rr(-.3, .3), rr(.8, 2), rr(-.3, .3), rr(2, 4), 1, 2, .2, .2, .22, .6, { drag: .5, rise: .2 }); }
+  if (p === 'clear') { G.advance = true; UI.banner('The pass holds', 3.2, false); UI.log('The pass holds', 'wave'); UI.closeMenu(); G.towers.sort((a, b) => a.pad.s - b.pad.s); const n = G.towers.length; for (let i = 0; i < n; i++) G.towers[i].sellAt = .5 + i * Math.min(.18, 1.4 / n); }
+  if (p === 'defeat') { UI.banner('The beacon is out', 4.2, true); UI.log('The beacon is out', 'leak'); UI.closeMenu(); sfx('beaconOut', G.B.beacon.x, G.B.beacon.z, 1.2); fxEmbers(G.B.beacon.x, G.B.beacon.y, G.B.beacon.z, 60, .8); for (let i = 0; i < 14; i++) fxSmoke(G.B.beacon.x + rr(-.4, .4), G.B.beacon.y + rr(0, 1), G.B.beacon.z + rr(-.4, .4), rr(-.3, .3), rr(.8, 2), rr(-.3, .3), rr(2, 4), 1, 2, .2, .2, .22, .6, { drag: .5, rise: .2 }); }
   if (p === 'crumble') startCrumble();
   if (p === 'rise') startRise();
   if (p === 'shop') startShop();
